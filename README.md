@@ -2,6 +2,8 @@
 
 App de iPhone que mostra em texto grande o que as pessoas falam, em português. A transcrição usa o [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift) e roda no próprio aparelho.
 
+Em **Responder**, você digita um texto para mostrar em letra grande ou toca em **Falar** para o iPhone ler em voz alta.
+
 ## Instalar no iPhone
 
 Precisa de Xcode 16 ou mais novo e iPhone com iOS 17 ou mais novo.
@@ -40,6 +42,8 @@ O áudio não é gravado nem enviado. O texto da conversa fica salvo só no iPho
 | `SpeechModel.swift` | Download e uso do WhisperKit |
 | `TranscriptionStore.swift` | Estado do app, prévia e texto final |
 | `TranscriptView.swift` | Tela principal |
+| `ReplyView.swift` | Resposta em letra grande e em voz alta |
+| `VoicePlayer.swift` | Leitura do texto com a voz do iPhone |
 
 Para testar a separação de falas no Mac:
 
