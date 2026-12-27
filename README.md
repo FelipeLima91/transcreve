@@ -1,0 +1,50 @@
+# Transcreve
+
+App de iPhone que mostra em texto grande o que as pessoas falam, em português. A transcrição usa o [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift) e roda no próprio aparelho.
+
+## Instalar no iPhone
+
+Precisa de Xcode 16 ou mais novo e iPhone com iOS 17 ou mais novo.
+
+1. Clone o repositório e abra `Transcreve.xcodeproj`. O Xcode baixa o WhisperKit sozinho.
+2. Em **Xcode > Settings > Accounts**, entre com seu Apple ID.
+3. No alvo **Transcreve > Signing & Capabilities**, escolha seu time (Personal Team serve).
+4. Se o Xcode disser que o identificador já está em uso, troque `br.com.transcreve.app` por um seu.
+5. Conecte o iPhone por USB, selecione-o no topo e aperte **Cmd + R**.
+6. No iPhone, ative **Ajustes > Privacidade e Segurança > Modo de Desenvolvedor** e, se pedir, confie no desenvolvedor em **Ajustes > Geral > VPN e Gerenciamento de Dispositivo**.
+
+Com conta Apple gratuita o app expira em 7 dias. Repita o passo 5; a conversa e o modelo continuam no iPhone.
+
+Na primeira abertura o app baixa o modelo de voz. Use Wi-Fi. Depois disso funciona sem internet.
+
+## Modelos
+
+| iPhone | Modelo inicial |
+|---|---|
+| 13 ou mais novo | Large v3 Turbo comprimido (626 MB) |
+| 12 | Small |
+| XS, XR, 11, SE 2 | Base |
+
+A troca é feita nos Ajustes do app.
+
+## Privacidade
+
+O áudio não é gravado nem enviado. O texto da conversa fica salvo só no iPhone até você apagar. A internet é usada apenas para baixar o modelo.
+
+## Código
+
+| Arquivo | Função |
+|---|---|
+| `MicrophoneCapture.swift` | Microfone, conversão para 16 kHz, interrupções |
+| `SpeechSegmenter.swift` | Detecta voz e separa as falas |
+| `SpeechModel.swift` | Download e uso do WhisperKit |
+| `TranscriptionStore.swift` | Estado do app, prévia e texto final |
+| `TranscriptView.swift` | Tela principal |
+
+Para testar a separação de falas no Mac:
+
+```bash
+swiftc App/SpeechSegmenter.swift Tests/main.swift -o /tmp/testes && /tmp/testes
+```
+
+A cada push, o GitHub Actions roda esse teste, compila o app e guarda um IPA sem assinatura.

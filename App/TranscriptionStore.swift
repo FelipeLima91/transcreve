@@ -1,0 +1,231 @@
+import AVFoundation
+import Observation
+import UIKit
+
+struct TranscriptLine: Identifiable, Codable, Equatable {
+    var id = UUID()
+    let text: String
+    let isUncertain: Bool
+}
+
+@MainActor
+@Observable
+final class TranscriptionStore {
+    enum Phase: Equatable {
+        case downloading(Double)
+        case preparing
+        case ready
+        case listening
+        case failed(String)
+    }
+
+    private(set) var phase: Phase = .preparing
+    private(set) var lines: [TranscriptLine] = []
+    private(set) var partial = ""
+    private(set) var isHearingVoice = false
+    /// Aviso visível quando a escuta para sem a pessoa pedir.
+    var notice: String?
+    private(set) var needsMicrophonePermission = false
+
+    @ObservationIgnored private var engine: SpeechEngine?
+    @ObservationIgnored private var loadedModel: SpeechModel?
+    @ObservationIgnored private let microphone = MicrophoneCapture()
+    @ObservationIgnored private var segmenter = SpeechSegmenter()
+    @ObservationIgnored private var queue: [[Float]] = []
+    @ObservationIgnored private var lastPartialCount = 0
+    @ObservationIgnored private var utterance = 0
+    @ObservationIgnored private var lastVoice = Date.distantPast
+    @ObservationIgnored private var listenTask: Task<Void, Never>?
+    @ObservationIgnored private var workerTask: Task<Void, Never>?
+
+    init() {
+        lines = Self.readSavedLines()
+        microphone.onInterruption = { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.phase == .listening else { return }
+                self.pause()
+                self.notice = "A escuta parou porque outro app usou o microfone. Toque em Ouvir para continuar."
+                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            }
+        }
+    }
+
+    var fullText: String { lines.map(\.text).joined(separator: "\n") }
+
+    // MARK: Modelo
+
+    func load(_ model: SpeechModel) async {
+        guard loadedModel != model else { return }
+        if phase == .listening { pause() }
+        loadedModel = model
+        // Libera o modelo anterior antes de carregar outro, para caber na memória.
+        phase = .preparing
+        await workerTask?.value
+        guard loadedModel == model else { return }
+        engine = nil
+        UIApplication.shared.isIdleTimerDisabled = true
+        defer { UIApplication.shared.isIdleTimerDisabled = false }
+
+        do {
+            let newEngine = try await SpeechEngine.load(
+                model,
+                onDownload: { fraction in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.engine == nil, self.loadedModel == model else { return }
+                        if case .downloading(let current) = self.phase, current > fraction { return }
+                        self.phase = .downloading(fraction)
+                    }
+                },
+                onPrepare: {
+                    Task { @MainActor [weak self] in
+                        guard let self, self.engine == nil, self.loadedModel == model else { return }
+                        self.phase = .preparing
+                    }
+                }
+            )
+            guard loadedModel == model else { return }
+            engine = newEngine
+            phase = .ready
+        } catch {
+            guard loadedModel == model else { return }
+            loadedModel = nil
+            phase = .failed("Não foi possível preparar o modelo. Confira a internet e o espaço livre no iPhone.\n\n\(error.localizedDescription)")
+        }
+    }
+
+    // MARK: Escuta
+
+    func start(vibrates: Bool) async {
+        guard phase == .ready, engine != nil else { return }
+        guard await AVAudioApplication.requestRecordPermission() else {
+            needsMicrophonePermission = true
+            notice = "O app precisa do microfone. Libere em Ajustes > Transcreve > Microfone."
+            return
+        }
+        guard phase == .ready else { return }
+        needsMicrophonePermission = false
+        notice = nil
+
+        do {
+            segmenter = SpeechSegmenter()
+            _ = microphone.drain()
+            try microphone.start()
+        } catch {
+            notice = error.localizedDescription
+            return
+        }
+
+        phase = .listening
+        UIApplication.shared.isIdleTimerDisabled = true
+        lastPartialCount = 0
+        listenTask = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.collectAudio(vibrates: vibrates)
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        startWorker()
+    }
+
+    func pause() {
+        guard phase == .listening else { return }
+        listenTask?.cancel()
+        listenTask = nil
+        microphone.stop()
+        handle(segmenter.push(microphone.drain()), vibrates: false)
+        handle(segmenter.flush(), vibrates: false)
+        isHearingVoice = false
+        phase = .ready // o que já foi falado ainda termina de ser transcrito
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    func clear() {
+        lines = []
+        partial = ""
+        save()
+    }
+
+    private func collectAudio(vibrates: Bool) {
+        handle(segmenter.push(microphone.drain()), vibrates: vibrates)
+        isHearingVoice = segmenter.isSpeaking
+        if isHearingVoice { lastVoice = Date() }
+    }
+
+    private func handle(_ events: [SpeechSegmenter.Event], vibrates: Bool) {
+        for event in events {
+            switch event {
+            case .started:
+                // Avisa pelo tato quando alguém volta a falar após 5 s de silêncio.
+                if vibrates, Date().timeIntervalSince(lastVoice) > 5 {
+                    UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+                }
+            case .finished(let samples):
+                queue.append(samples)
+                utterance += 1
+                lastPartialCount = 0
+            }
+        }
+    }
+
+    // MARK: Transcrição
+
+    /// Uma transcrição por vez. Falas completas têm prioridade sobre a prévia.
+    private func startWorker() {
+        guard workerTask == nil else { return }
+        workerTask = Task { [weak self] in
+            while let self, self.phase == .listening || !self.queue.isEmpty {
+                if !self.queue.isEmpty {
+                    await self.transcribeFinal(self.queue.removeFirst())
+                } else if self.segmenter.isSpeaking,
+                          self.segmenter.current.count - self.lastPartialCount >= SpeechSegmenter.sampleRate {
+                    await self.transcribePartial()
+                } else {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+            }
+            self?.workerTask = nil
+        }
+    }
+
+    private func transcribeFinal(_ samples: [Float]) async {
+        defer { partial = "" }
+        guard !samples.isEmpty, let engine else { return }
+        do {
+            let output = try await engine.transcribe(samples, isFinal: true)
+            guard !output.text.isEmpty else { return }
+            lines.append(TranscriptLine(text: output.text, isUncertain: output.isUncertain))
+            save()
+        } catch {
+            // Nunca perde uma fala em silêncio: mostra que algo foi dito.
+            lines.append(TranscriptLine(text: "[fala não transcrita]", isUncertain: true))
+        }
+    }
+
+    private func transcribePartial() async {
+        guard let engine else { return }
+        let samples = segmenter.current
+        let current = utterance
+        lastPartialCount = samples.count
+        guard let output = try? await engine.transcribe(samples, isFinal: false) else { return }
+        // Se a fala terminou nesse meio tempo, a prévia fica até sair a versão final.
+        if !output.text.isEmpty, utterance == current || !queue.isEmpty {
+            partial = output.text
+        }
+    }
+
+    // MARK: Conversa salva só neste iPhone
+
+    private static var fileURL: URL {
+        URL.documentsDirectory.appending(path: "conversa.json")
+    }
+
+    private static func readSavedLines() -> [TranscriptLine] {
+        guard let data = try? Data(contentsOf: fileURL) else { return [] }
+        return (try? JSONDecoder().decode([TranscriptLine].self, from: data)) ?? []
+    }
+
+    private func save() {
+        guard let data = try? JSONEncoder().encode(lines) else { return }
+        try? data.write(to: Self.fileURL, options: [.atomic, .completeFileProtection])
+    }
+}

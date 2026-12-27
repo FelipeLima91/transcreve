@@ -1,0 +1,47 @@
+name: Compilar app iPhone
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Testar a separação de falas
+        run: |
+          set -euo pipefail
+          swiftc App/SpeechSegmenter.swift Tests/main.swift -o /tmp/segmenter-tests
+          /tmp/segmenter-tests
+
+      - name: Compilar sem assinatura
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project Transcreve.xcodeproj \
+            -scheme Transcreve \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Montar IPA
+        run: |
+          set -euo pipefail
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Transcreve.app Payload/
+          zip -qry Transcreve.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Transcreve-ipa
+          path: Transcreve.ipa
+          if-no-files-found: error
