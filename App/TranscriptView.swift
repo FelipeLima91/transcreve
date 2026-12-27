@@ -12,6 +12,7 @@ struct TranscriptView: View {
 
     @State private var showsSettings = false
     @State private var showsReply = false
+    @State private var showsExport = false
     @State private var confirmsClear = false
     @State private var followsText = true
 
@@ -28,7 +29,14 @@ struct TranscriptView: View {
         .background(Color(.systemBackground))
         .preferredColorScheme(highContrast ? .dark : nil)
         .task(id: modelID) { await store.load(model) }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                store.removeExpired()
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .active { store.removeExpired() }
             if phase == .background, isListening {
                 store.pause()
                 store.notice = "A escuta foi pausada quando você saiu do app."
@@ -40,6 +48,7 @@ struct TranscriptView: View {
                 highContrast: $highContrast, vibrates: $vibrates
             )
         }
+        .sheet(isPresented: $showsExport) { ExportView() }
         .fullScreenCover(isPresented: $showsReply) { ReplyView() }
         .confirmationDialog("Apagar toda a conversa?", isPresented: $confirmsClear, titleVisibility: .visible) {
             Button("Apagar", role: .destructive) { store.clear() }
@@ -53,8 +62,8 @@ struct TranscriptView: View {
             status
             Spacer()
             if !store.lines.isEmpty {
-                ShareLink(item: store.fullText) { icon("square.and.arrow.up") }
-                    .accessibilityLabel("Compartilhar conversa")
+                Button { showsExport = true } label: { icon("square.and.arrow.up") }
+                    .accessibilityLabel("Salvar ou copiar conversa")
                 Button { confirmsClear = true } label: { icon("trash") }
                     .accessibilityLabel("Apagar conversa")
             }

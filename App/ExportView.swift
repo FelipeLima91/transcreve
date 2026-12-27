@@ -1,0 +1,123 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Escolhe falas para copiar, salvar em arquivo ou compartilhar.
+struct ExportView: View {
+    @Environment(TranscriptionStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected: Set<UUID> = []
+    @State private var showsSaver = false
+    @State private var message: String?
+
+    private var chosen: [TranscriptLine] { store.lines.filter { selected.contains($0.id) } }
+    private var text: String { chosen.map(\.text).joined(separator: "\n") }
+    private var allSelected: Bool { chosen.count == store.lines.count }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(store.lines) { row($0) }
+                } footer: {
+                    Text("Cada fala é apagada do app depois de 48 horas. O que você copiar ou salvar continua com você.")
+                }
+            }
+            .safeAreaInset(edge: .bottom) { actions }
+            .navigationTitle("Salvar ou copiar")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Fechar") { dismiss() }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button(allSelected ? "Desmarcar todas" : "Marcar todas") {
+                        selected = allSelected ? [] : Set(store.lines.map(\.id))
+                    }
+                    .disabled(store.lines.isEmpty)
+                }
+            }
+        }
+        .onAppear { selected = Set(store.lines.map(\.id)) }
+        .onChange(of: selected) { message = nil }
+        .fileExporter(
+            isPresented: $showsSaver,
+            document: TextFile(text: text),
+            contentType: .plainText,
+            defaultFilename: "Conversa \(Date().formatted(.iso8601.year().month().day()))"
+        ) { result in
+            switch result {
+            case .success: message = "Arquivo salvo"
+            case .failure: message = "Não foi possível salvar o arquivo"
+            }
+        }
+    }
+
+    private func row(_ line: TranscriptLine) -> some View {
+        let isSelected = selected.contains(line.id)
+        return Button {
+            if isSelected { selected.remove(line.id) } else { selected.insert(line.id) }
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(line.text)
+                        .font(.title3)
+                        .foregroundStyle(Color.primary)
+                    Text(line.date, format: .dateTime.day().month().hour().minute())
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
+                }
+                .multilineTextAlignment(.leading)
+            }
+        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var actions: some View {
+        VStack(spacing: 8) {
+            if let message { Text(message).font(.headline) }
+            Button {
+                UIPasteboard.general.string = text
+                message = "Texto copiado"
+            } label: {
+                Label("Copiar", systemImage: "doc.on.doc")
+                    .frame(maxWidth: .infinity, minHeight: 36)
+            }
+            .buttonStyle(.borderedProminent)
+            HStack(spacing: 8) {
+                Button { showsSaver = true } label: {
+                    Label("Salvar", systemImage: "folder")
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                }
+                ShareLink(item: text) {
+                    Label("Enviar", systemImage: "square.and.arrow.up")
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                }
+            }
+            .buttonStyle(.bordered)
+        }
+        .font(.headline)
+        .controlSize(.large)
+        .disabled(chosen.isEmpty)
+        .padding()
+        .background(.bar)
+    }
+}
+
+private struct TextFile: FileDocument {
+    static let readableContentTypes: [UTType] = [.plainText]
+    let text: String
+
+    init(text: String) { self.text = text }
+
+    init(configuration: ReadConfiguration) throws {
+        text = String(decoding: configuration.file.regularFileContents ?? Data(), as: UTF8.self)
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(text.utf8))
+    }
+}

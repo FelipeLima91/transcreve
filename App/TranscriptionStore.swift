@@ -2,12 +2,6 @@ import AVFoundation
 import Observation
 import UIKit
 
-struct TranscriptLine: Identifiable, Codable, Equatable {
-    var id = UUID()
-    let text: String
-    let isUncertain: Bool
-}
-
 @MainActor
 @Observable
 final class TranscriptionStore {
@@ -40,6 +34,7 @@ final class TranscriptionStore {
 
     init() {
         lines = Self.readSavedLines()
+        removeExpired()
         microphone.onInterruption = { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, self.phase == .listening else { return }
@@ -49,8 +44,6 @@ final class TranscriptionStore {
             }
         }
     }
-
-    var fullText: String { lines.map(\.text).joined(separator: "\n") }
 
     // MARK: Modelo
 
@@ -142,6 +135,14 @@ final class TranscriptionStore {
     func clear() {
         lines = []
         partial = ""
+        save()
+    }
+
+    /// Apaga as falas com mais de 48 horas.
+    func removeExpired() {
+        let now = Date()
+        guard lines.contains(where: { $0.isExpired(at: now) }) else { return }
+        lines.removeAll { $0.isExpired(at: now) }
         save()
     }
 

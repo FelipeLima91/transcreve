@@ -4,6 +4,8 @@ App de iPhone que mostra em texto grande o que as pessoas falam, em português. 
 
 Em **Responder**, você digita um texto para mostrar em letra grande ou toca em **Falar** para o iPhone ler em voz alta.
 
+Cada fala é apagada do app 48 horas depois. Para guardar, toque no ícone de compartilhar, escolha as falas e use **Copiar**, **Salvar** ou **Enviar**.
+
 ## Instalar no iPhone
 
 Precisa de Xcode 16 ou mais novo e iPhone com iOS 17 ou mais novo.
@@ -31,7 +33,7 @@ A troca é feita nos Ajustes do app.
 
 ## Privacidade
 
-O áudio não é gravado nem enviado. O texto da conversa fica salvo só no iPhone até você apagar. A internet é usada apenas para baixar o modelo.
+O áudio não é gravado nem enviado. O texto da conversa fica salvo só no iPhone por até 48 horas, ou até você apagar. Se o app estiver fechado quando o prazo vencer, o texto é apagado na próxima abertura. A internet é usada apenas para baixar o modelo.
 
 ## Código
 
@@ -40,15 +42,17 @@ O áudio não é gravado nem enviado. O texto da conversa fica salvo só no iPho
 | `MicrophoneCapture.swift` | Microfone, conversão para 16 kHz, interrupções |
 | `SpeechSegmenter.swift` | Detecta voz e separa as falas |
 | `SpeechModel.swift` | Download e uso do WhisperKit |
+| `TranscriptLine.swift` | Uma fala e o prazo de 48 horas |
 | `TranscriptionStore.swift` | Estado do app, prévia e texto final |
 | `TranscriptView.swift` | Tela principal |
+| `ExportView.swift` | Copiar, salvar ou enviar falas |
 | `ReplyView.swift` | Resposta em letra grande e em voz alta |
 | `VoicePlayer.swift` | Leitura do texto com a voz do iPhone |
 
-Para testar a separação de falas no Mac:
+Para testar a separação de falas e o prazo de 48 horas no Mac:
 
 ```bash
-swiftc App/SpeechSegmenter.swift Tests/main.swift -o /tmp/testes && /tmp/testes
+swiftc App/SpeechSegmenter.swift App/TranscriptLine.swift Tests/main.swift -o /tmp/testes && /tmp/testes
 ```
 
 A cada push, o GitHub Actions roda esse teste, compila o app e guarda um IPA sem assinatura.

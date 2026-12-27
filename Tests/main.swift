@@ -52,3 +52,10 @@ check(fan.finished.last.map { !$0.isEmpty } ?? false, "voz é detectada com vent
 
 let pause = run(tone(1, quiet) + tone(1, voice))
 check(pause.finished.count == 1, "pausar encerra a fala em andamento")
+
+let spoken = Date(timeIntervalSince1970: 1_000_000)
+let line = TranscriptLine(date: spoken, text: "oi", isUncertain: false)
+check(!line.isExpired(at: spoken.addingTimeInterval(48 * 3_600 - 1)), "fala é mantida antes de 48 horas")
+check(line.isExpired(at: spoken.addingTimeInterval(48 * 3_600)), "fala expira com 48 horas")
+let saved = try JSONDecoder().decode(TranscriptLine.self, from: JSONEncoder().encode(line))
+check(saved == line, "data da fala é salva e lida de volta")
