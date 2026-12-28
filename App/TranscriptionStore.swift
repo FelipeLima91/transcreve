@@ -289,7 +289,7 @@ final class TranscriptionStore {
         workerTask = Task { [weak self] in
             while let self, self.phase == .listening || !self.queue.isEmpty {
                 if !self.queue.isEmpty {
-                    await self.transcribeFinal(self.queue.removeFirst())
+                    await self.transcribeNext()
                 } else if !self.live.isRunning, self.segmenter.isSpeaking,
                           self.segmenter.current.count - self.lastPartialCount >= SpeechSegmenter.sampleRate {
                     await self.transcribePartial()
@@ -301,18 +301,29 @@ final class TranscriptionStore {
         }
     }
 
-    private func transcribeFinal(_ samples: [Float]) async {
+    /// O Whisper gasta quase o mesmo tempo com 2 ou com 25 segundos de áudio.
+    /// Se as falas acumularam, junta várias numa vez só para alcançar a conversa.
+    private func transcribeNext() async {
+        let count = SpeechSegmenter.batchCount(of: queue.map(\.count))
+        let samples = queue.prefix(count).flatMap { $0 }
+        queue.removeFirst(count)
+        await transcribeFinal(samples, utterances: count)
+    }
+
+    private func transcribeFinal(_ samples: [Float], utterances: Int) async {
         var output: SpeechEngine.Output?
         var hasFailed = false
         if !samples.isEmpty, let engine {
             do {
-                output = try await engine.transcribe(samples, isFinal: true)
+                // Com fila, não gasta tempo tentando de novo um trecho difícil.
+                output = try await engine.transcribe(samples, retries: queue.isEmpty)
             } catch {
                 hasFailed = true
             }
         }
         // Troca o rascunho pelo texto final de uma vez, sem piscar.
-        let draft = drafts.isEmpty ? "" : drafts.removeFirst()
+        let draft = drafts.prefix(utterances).filter { !$0.isEmpty }.joined(separator: " ")
+        drafts.removeFirst(min(utterances, drafts.count))
         isWriting = !queue.isEmpty
         if let output, !output.text.isEmpty {
             lines.append(TranscriptLine(text: output.text, isUncertain: output.isUncertain))
@@ -343,7 +354,7 @@ final class TranscriptionStore {
         let samples = segmenter.current
         let current = utterance
         lastPartialCount = samples.count
-        guard let output = try? await engine.transcribe(samples, isFinal: false) else { return }
+        guard let output = try? await engine.transcribe(samples, retries: false) else { return }
         guard !output.text.isEmpty else { return }
         if utterance == current {
             partial = output.text

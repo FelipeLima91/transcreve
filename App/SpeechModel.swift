@@ -71,11 +71,11 @@ final class SpeechEngine: @unchecked Sendable {
         return SpeechEngine(whisper: whisper)
     }
 
-    func transcribe(_ samples: [Float], isFinal: Bool) async throws -> Output {
+    func transcribe(_ samples: [Float], retries: Bool) async throws -> Output {
         let options = DecodingOptions(
             task: .transcribe,
             language: "pt",
-            temperatureFallbackCount: isFinal ? 2 : 0,
+            temperatureFallbackCount: retries ? 2 : 0,
             usePrefillPrompt: true,
             detectLanguage: false,
             skipSpecialTokens: true,
