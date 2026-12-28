@@ -1,85 +1,185 @@
+<div align="center">
+
+<img src="docs/icone.png" width="112" alt="Ícone do Transcreve: um balão rosa de som e um balão azul de texto">
+
 # Transcreve
 
-App de iPhone que mostra em texto grande o que as pessoas falam, em português. A transcrição usa o [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift) e roda no próprio aparelho.
+**O que as pessoas falam, em letra grande na tela do iPhone.**<br>
+Em português, na hora e sem o áudio sair do aparelho.
 
-Em **Escrever**, a tela se divide: a transcrição continua em cima e você digita em letra grande embaixo. Arraste a barrinha do meio para mudar o tamanho das partes. Toque em **Falar** para o iPhone ler em voz alta. Cada palavra fica marcada na hora em que é dita, e o app avisa e vibra quando termina. O microfone fica ligado enquanto você digita e só desliga durante a leitura.
+[![Compilação](https://github.com/FelipeLima91/transcreve/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/FelipeLima91/transcreve/actions/workflows/build.yml)
+![iOS 17 ou mais novo](https://img.shields.io/badge/iOS-17%2B-1D5FE8)
+![SwiftUI](https://img.shields.io/badge/SwiftUI-D6125F)
+![Funciona sem internet](https://img.shields.io/badge/funciona-sem%20internet-8A1FA8)
 
-Cada fala é apagada do app 48 horas depois. Para guardar, toque no ícone de compartilhar, escolha as falas e use **Copiar**, **Salvar** ou **Enviar**.
+[Recursos](#recursos) · [Instalar](#instalar-no-iphone) · [Como usar](#como-usar) · [Privacidade](#privacidade) · [Desenvolvimento](#desenvolvimento)
+
+</div>
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/ouvindo.png" width="200" alt="Tela principal com a conversa em letra grande e o topo rosa"></td>
+    <td align="center"><img src="docs/escrever.png" width="200" alt="Tela dividida: a conversa em cima, a resposta e o teclado embaixo"></td>
+    <td align="center"><img src="docs/falando.png" width="200" alt="iPhone lendo a resposta, com a palavra dita marcada em azul"></td>
+    <td align="center"><img src="docs/conversa.png" width="200" alt="Lista de falas com botões para copiar, salvar e enviar"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Ouve</b></td>
+    <td align="center"><b>Escreve</b></td>
+    <td align="center"><b>Fala por você</b></td>
+    <td align="center"><b>Guarda o que importa</b></td>
+  </tr>
+</table>
+
+O Transcreve ajuda pessoas surdas ou com perda auditiva em conversas presenciais. Você abre o app, ele já está ouvindo, e a fala vira texto.
+
+## Recursos
+
+- **Abre ouvindo.** Volta sozinho depois de uma ligação ou quando você retorna ao app.
+- **Texto na hora.** O reconhecimento do iPhone mostra as palavras, e o Whisper corrige logo depois.
+- **Resposta em voz alta.** Você escreve, o iPhone lê e marca cada palavra dita.
+- **Vibra quando alguém fala**, depois de 5 segundos de silêncio.
+- **Ignora barulho** que claramente não é voz. Vozes da TV ainda aparecem.
+- **Aprende seus nomes**, lugares e siglas, e troca erros que se repetem.
+- **Avisa se o iPhone esquentar** ou não acompanhar a conversa.
+- **Letra de 20 a 72 pontos**, com fundo claro ou escuro.
 
 ## Instalar no iPhone
 
-Precisa de Xcode 16 ou mais novo e iPhone com iOS 17 ou mais novo.
+Você precisa de um Mac com **Xcode 16** ou mais novo e de um iPhone com **iOS 17** ou mais novo.
 
-1. Clone o repositório e abra `Transcreve.xcodeproj`. O WhisperKit já vem junto, em `Pacotes/`, então o Xcode não precisa baixar nada.
+1. Clone o repositório e abra `Transcreve.xcodeproj`:
+
+   ```bash
+   git clone https://github.com/FelipeLima91/transcreve.git
+   open transcreve/Transcreve.xcodeproj
+   ```
+
 2. Em **Xcode > Settings > Accounts**, entre com seu Apple ID.
-3. No alvo **Transcreve > Signing & Capabilities**, escolha seu time (Personal Team serve).
-4. Se o Xcode disser que o identificador já está em uso, troque `br.com.transcreve.app` por um seu.
-5. Conecte o iPhone por USB, selecione-o no topo e aperte **Cmd + R**.
-6. No iPhone, ative **Ajustes > Privacidade e Segurança > Modo de Desenvolvedor** e, se pedir, confie no desenvolvedor em **Ajustes > Geral > VPN e Gerenciamento de Dispositivo**.
+3. No alvo **Transcreve > Signing & Capabilities**, escolha seu time. O Personal Team serve.
+4. Conecte o iPhone por USB, selecione-o no topo do Xcode e aperte **Cmd + R**.
+5. No iPhone, ative **Ajustes > Privacidade e Segurança > Modo de Desenvolvedor**.
 
-Com conta Apple gratuita o app expira em 7 dias. Repita o passo 5; a conversa e o modelo continuam no iPhone.
+Na primeira abertura o app baixa o modelo de voz, de até 626 MB. Use Wi-Fi. Depois disso, funciona sem internet.
 
-Na primeira abertura o app baixa o modelo de voz. Use Wi-Fi. Depois disso funciona sem internet.
+<details>
+<summary><b>Problemas comuns</b></summary>
+<br>
 
-## Ajustar ao seu dia a dia
+| O que aconteceu | O que fazer |
+|---|---|
+| O Xcode diz que o identificador já está em uso | Troque `br.com.transcreve.app` por um seu |
+| O iPhone não confia no desenvolvedor | **Ajustes > Geral > VPN e Gerenciamento de Dispositivo** |
+| O app parou de abrir depois de 7 dias | É o limite da conta Apple gratuita. Repita o passo 4; a conversa de até 48 horas e o modelo continuam no iPhone |
+| As palavras demoram a aparecer | Libere o **Reconhecimento de Fala** e ative o **Ditado** em português em **Ajustes > Geral > Teclado** |
+| O texto atrasa ou o iPhone esquenta | Escolha um modelo mais leve nos Ajustes do app |
 
-- **Minhas palavras:** nomes, lugares e siglas que o app deve acertar.
-- **Correções automáticas:** "quando escrever X, troque por Y", só para palavras inteiras.
-- **Ignorar barulho:** não escreve sons que claramente não são voz. Vozes da TV ainda aparecem.
+</details>
 
-## Modelos
+## Como usar
+
+| Para | Faça |
+|---|---|
+| **Ler a conversa** | Abra o app e deixe o iPhone perto de quem fala |
+| **Responder** | Toque em **Escrever**, digite e toque em **Falar** |
+| **Dar mais espaço ao texto** | Arraste a barrinha do meio da tela dividida |
+| **Guardar uma fala** | Toque no ícone de compartilhar e use **Copiar**, **Salvar** ou **Enviar** |
+| **Acertar um nome** | Cadastre em **Ajustes > Minhas palavras** |
+| **Corrigir um erro que se repete** | Cadastre em **Ajustes > Correções automáticas** |
+| **Ver quanto o texto demora** | Abra **Ajustes > Velocidade** |
+
+### O que as cores dizem
+
+| Cor | Significado |
+|---|---|
+| **Rosa** | O iPhone está ouvindo |
+| **Azul** | O iPhone está falando |
+| **Lilás** | Texto que ainda pode mudar |
+| **Sem luz** | O microfone está desligado |
+
+O estado também aparece sempre escrito no topo da tela.
+
+### Modelos de voz
 
 | iPhone | Modelo inicial |
 |---|---|
-| 13 ou mais novo | Large v3 Turbo comprimido (626 MB) |
-| 12 | Small |
-| XS, XR, 11, SE 2 | Base |
+| 13 ou mais novo | Large v3 Turbo, o mais preciso |
+| 12 | Small, equilibrado |
+| XS, XR, 11 e SE 2 | Base, o mais rápido |
 
-A troca é feita nos Ajustes do app.
+Dá para trocar nos Ajustes do app, entre os modelos compatíveis com o aparelho.
 
 ## Privacidade
 
-O texto completo está em [App/Privacidade.txt](App/Privacidade.txt) e em **Ajustes > Privacidade**.
+- O áudio **não é gravado nem enviado**.
+- O texto fica só no iPhone e é apagado **depois de 48 horas**, ou antes, se você quiser. Com o app fechado, ele é apagado na próxima abertura.
+- A internet serve apenas para baixar o modelo de voz.
+- Não há cadastro, anúncios nem rastreamento.
 
-O áudio não é gravado nem enviado. O reconhecimento do iPhone, que mostra as palavras na hora, é usado só no modo que roda no aparelho. O texto da conversa fica salvo só no iPhone por até 48 horas, ou até você apagar. Se o app estiver fechado quando o prazo vencer, o texto é apagado na próxima abertura. A internet é usada apenas para baixar o modelo.
+Leia o [texto completo](App/Privacidade.txt), que também está nos Ajustes do app.
 
-## Telas
+## Desenvolvimento
 
-O app abre já ouvindo. Ao sair, o microfone desliga; ao voltar, ou depois de uma ligação, ele liga sozinho. O botão de pausa no topo é opcional.
+O app é feito em SwiftUI. O [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift) já vem em `Pacotes/`, então o projeto compila sem baixar dependências.
 
-Rosa é som, azul é texto e lilás é o som virando texto. A luz do topo fica rosa com o microfone ligado, azul quando o iPhone fala e apagada com o microfone desligado. As bolinhas acendem com o volume da voz. O estado também aparece escrito.
-
-Se o iPhone esquentar ou não acompanhar a conversa, um aviso aparece abaixo do topo e some sozinho. Em **Ajustes > Velocidade** dá para ver quanto o texto demora em cada modelo.
-
-O workflow **Fotografar telas** abre o app no simulador e guarda uma foto de cada tela.
-
-## Código
-
-| Arquivo | Função |
-|---|---|
-| `MicrophoneCapture.swift` | Microfone, conversão para 16 kHz, interrupções |
-| `SpeechSegmenter.swift` | Detecta voz e separa as falas |
-| `LiveTranscriber.swift` | Rascunho na hora, com o reconhecimento do iPhone |
-| `SpeechModel.swift` | Download e uso do WhisperKit |
-| `TranscriptLine.swift` | Uma fala e o prazo de 48 horas |
-| `TranscriptionStore.swift` | Estado do app, prévia e texto final |
-| `TranscriptView.swift` | Tela principal |
-| `StatusHeader.swift` | Topo que diz se o iPhone está ouvindo |
-| `StatusGlow.swift` | Luz e bolinhas que mostram se ele ouve ou fala |
-| `SpeedMeter.swift` | Mede a demora do texto e decide quando avisar |
-| `LoadBadge.swift` | Aviso de iPhone quente ou sobrecarregado |
-| `NoiseGate.swift` | Descarta trechos que são só barulho |
-| `Vocabulary.swift` | Palavras e correções da pessoa |
-| `VocabularyViews.swift` | Telas de palavras, correções e textos longos |
-| `Brand.swift` | Cores, botões e símbolo do app |
-| `ExportView.swift` | Copiar, salvar ou enviar falas |
-| `ReplyView.swift` | Resposta em letra grande e em voz alta |
-| `VoicePlayer.swift` | Leitura do texto com a voz do iPhone |
-
-Para testar a separação de falas e o prazo de 48 horas no Mac:
-
-```bash
-swiftc App/SpeechSegmenter.swift App/SpeedMeter.swift App/TranscriptLine.swift App/Vocabulary.swift Tests/main.swift -o /tmp/testes && /tmp/testes
+```mermaid
+flowchart LR
+    M[Microfone] --> R[Reconhecimento<br>do iPhone]
+    M --> S[Separa as falas]
+    S --> B[Descarta barulho]
+    B --> W[Whisper]
+    R -->|na hora| T[Texto na tela]
+    W -->|corrige| T
 ```
 
-A cada push, o GitHub Actions roda esse teste, compila o app e guarda um IPA sem assinatura.
+<details>
+<summary><b>O que faz cada arquivo</b></summary>
+<br>
+
+| Arquivo em `App/` | Função |
+|---|---|
+| **Áudio e transcrição** | |
+| `MicrophoneCapture.swift` | Microfone, conversão para 16 kHz e interrupções |
+| `SpeechSegmenter.swift` | Detecta voz pelo volume e separa as falas |
+| `NoiseGate.swift` | Descarta trechos que são só barulho |
+| `LiveTranscriber.swift` | Rascunho na hora, com o reconhecimento do iPhone |
+| `SpeechModel.swift` | Download e uso do WhisperKit |
+| `VoicePlayer.swift` | Leitura do texto com a voz do iPhone |
+| **Dados e estado** | |
+| `TranscriptionStore.swift` | Estado do app, prévia e texto final |
+| `TranscriptLine.swift` | Uma fala e o prazo de 48 horas |
+| `Vocabulary.swift` | Palavras e correções da pessoa |
+| `SpeedMeter.swift` | Mede a demora do texto e decide quando avisar |
+| **Telas** | |
+| `TranscriptView.swift` | Tela principal |
+| `ReplyView.swift` | Resposta em letra grande e em voz alta |
+| `ExportView.swift` | Copiar, salvar ou enviar falas |
+| `SettingsView.swift` | Ajustes |
+| `VocabularyViews.swift` | Palavras, correções, privacidade e licenças |
+| `StatusHeader.swift` | Topo que diz se o iPhone está ouvindo |
+| `StatusGlow.swift` | Luz e bolinhas que reagem à voz |
+| `LoadBadge.swift` | Aviso de iPhone quente ou sobrecarregado |
+| `Brand.swift` | Cores, botões e símbolo do app |
+
+</details>
+
+### Testes
+
+No Mac, na pasta do projeto:
+
+```bash
+swiftc App/SpeechSegmenter.swift App/SpeedMeter.swift \
+  App/TranscriptLine.swift App/Vocabulary.swift \
+  Tests/main.swift -o /tmp/testes && /tmp/testes
+```
+
+No GitHub Actions há dois workflows:
+
+- **Compilar app iPhone:** a cada push, roda os testes, inclusive o de voz com barulho, compila o app e guarda um IPA sem assinatura.
+- **Fotografar telas:** iniciado à mão, abre o app no simulador e guarda uma foto de cada tela.
+
+As próximas ideias estão no [BACKLOG.md](BACKLOG.md).
+
+## Créditos
+
+O Transcreve usa o [Whisper](https://github.com/openai/whisper), da OpenAI, o [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift), da Argmax, e o [swift-transformers](https://github.com/huggingface/swift-transformers), da Hugging Face. As licenças estão em [App/Licencas.txt](App/Licencas.txt).
