@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SettingsView: View {
+    @Environment(TranscriptionStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Binding var modelID: String
     @Binding var fontSize: Double
@@ -29,6 +30,14 @@ struct SettingsView: View {
                     Toggle("Vibrar quando alguém falar", isOn: $vibrates)
                 } footer: {
                     Text("Vibra quando a fala recomeça após 5 segundos de silêncio.")
+                }
+                .listRowBackground(Brand.surface)
+                Section {
+                    LabeledContent("Texto ao vivo", value: store.isInstant ? "Imediato" : "Mais lento")
+                } footer: {
+                    Text(store.isInstant
+                        ? "As palavras aparecem na hora e são corrigidas logo depois. Tudo no próprio iPhone."
+                        : "Para as palavras aparecerem na hora, ative o Ditado em português em Ajustes > Geral > Teclado e libere o Reconhecimento de Fala para o Transcreve.")
                 }
                 .listRowBackground(Brand.surface)
                 Section {

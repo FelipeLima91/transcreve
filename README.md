@@ -33,7 +33,7 @@ A troca é feita nos Ajustes do app.
 
 ## Privacidade
 
-O áudio não é gravado nem enviado. O texto da conversa fica salvo só no iPhone por até 48 horas, ou até você apagar. Se o app estiver fechado quando o prazo vencer, o texto é apagado na próxima abertura. A internet é usada apenas para baixar o modelo.
+O áudio não é gravado nem enviado. O reconhecimento do iPhone, que mostra as palavras na hora, é usado só no modo que roda no aparelho. O texto da conversa fica salvo só no iPhone por até 48 horas, ou até você apagar. Se o app estiver fechado quando o prazo vencer, o texto é apagado na próxima abertura. A internet é usada apenas para baixar o modelo.
 
 ## Telas
 
@@ -49,6 +49,7 @@ O workflow **Fotografar telas** abre o app no simulador e guarda uma foto de cad
 |---|---|
 | `MicrophoneCapture.swift` | Microfone, conversão para 16 kHz, interrupções |
 | `SpeechSegmenter.swift` | Detecta voz e separa as falas |
+| `LiveTranscriber.swift` | Rascunho na hora, com o reconhecimento do iPhone |
 | `SpeechModel.swift` | Download e uso do WhisperKit |
 | `TranscriptLine.swift` | Uma fala e o prazo de 48 horas |
 | `TranscriptionStore.swift` | Estado do app, prévia e texto final |

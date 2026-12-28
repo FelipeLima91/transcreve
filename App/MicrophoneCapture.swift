@@ -19,6 +19,10 @@ final class MicrophoneCapture: @unchecked Sendable {
     /// (ligação, Siri, troca de microfone que falhou).
     var onInterruption: (() -> Void)?
 
+    /// Recebe o áudio original do microfone, na thread de áudio.
+    /// Definido antes de `start()` e nunca trocado com o microfone ligado.
+    var onBuffer: (@Sendable (AVAudioPCMBuffer) -> Void)?
+
     func start() throws {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.record, mode: .default)
@@ -64,7 +68,9 @@ final class MicrophoneCapture: @unchecked Sendable {
               let converter = AVAudioConverter(from: inputFormat, to: outputFormat)
         else { throw CaptureError.unavailable }
 
-        input.installTap(onBus: 0, bufferSize: 4_096, format: inputFormat) { [weak self] buffer, _ in
+        // Pedaços pequenos, para as palavras aparecerem logo.
+        input.installTap(onBus: 0, bufferSize: 2_048, format: inputFormat) { [weak self, onBuffer] buffer, _ in
+            onBuffer?(buffer)
             self?.append(buffer, using: converter, format: outputFormat)
         }
         engine.prepare()
