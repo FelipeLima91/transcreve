@@ -8,6 +8,7 @@ struct ExportView: View {
     @State private var selected: Set<UUID> = []
     @State private var showsSaver = false
     @State private var message: String?
+    @State private var confirmsClear = false
 
     private var chosen: [TranscriptLine] { store.lines.filter { selected.contains($0.id) } }
     private var text: String { chosen.map(\.text).joined(separator: "\n") }
@@ -21,9 +22,22 @@ struct ExportView: View {
                 } footer: {
                     Text("Cada fala é apagada do app depois de 48 horas. O que você copiar ou salvar continua com você.")
                 }
+                .listRowBackground(Brand.surface)
+                Section {
+                    Button("Apagar toda a conversa", systemImage: "trash", role: .destructive) { confirmsClear = true }
+                }
+                .listRowBackground(Brand.surface)
+            }
+            .scrollContentBackground(.hidden)
+            .background(Brand.background)
+            .confirmationDialog("Apagar toda a conversa?", isPresented: $confirmsClear, titleVisibility: .visible) {
+                Button("Apagar", role: .destructive) {
+                    store.clear()
+                    dismiss()
+                }
             }
             .safeAreaInset(edge: .bottom) { actions }
-            .navigationTitle("Salvar ou copiar")
+            .navigationTitle("Conversa")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -60,7 +74,7 @@ struct ExportView: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(isSelected ? Color.accentColor : Brand.secondaryText)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(line.text)
@@ -68,7 +82,7 @@ struct ExportView: View {
                         .foregroundStyle(Color.primary)
                     Text(line.date, format: .dateTime.day().month().hour().minute())
                         .font(.subheadline)
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Brand.secondaryText)
                 }
                 .multilineTextAlignment(.leading)
             }
@@ -78,32 +92,29 @@ struct ExportView: View {
 
     private var actions: some View {
         VStack(spacing: 8) {
-            if let message { Text(message).font(.headline) }
+            if let message {
+                Label(message, systemImage: "info.circle.fill").font(.headline)
+            }
             Button {
                 UIPasteboard.general.string = text
                 message = "Texto copiado"
             } label: {
                 Label("Copiar", systemImage: "doc.on.doc")
-                    .frame(maxWidth: .infinity, minHeight: 36)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.brand(.text))
             HStack(spacing: 8) {
                 Button { showsSaver = true } label: {
                     Label("Salvar", systemImage: "folder")
-                        .frame(maxWidth: .infinity, minHeight: 36)
                 }
                 ShareLink(item: text) {
                     Label("Enviar", systemImage: "square.and.arrow.up")
-                        .frame(maxWidth: .infinity, minHeight: 36)
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.brand(.quiet))
         }
-        .font(.headline)
-        .controlSize(.large)
         .disabled(chosen.isEmpty)
         .padding()
-        .background(.bar)
+        .background(Brand.background)
     }
 }
 

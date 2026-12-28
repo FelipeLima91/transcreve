@@ -1,0 +1,64 @@
+name: Fotografar telas
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  telas:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar para o simulador
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project Transcreve.xcodeproj \
+            -scheme Transcreve \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Fotografar
+        run: |
+          set -euo pipefail
+          id=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          phones = [d for r in sorted(runtimes) if "iOS" in r for d in runtimes[r] if d["name"].startswith("iPhone")]
+          plain = [d for d in phones if d["name"].split()[-1].isdigit()] or phones
+          print(plain[-1]["udid"])')
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100
+          xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Transcreve.app
+          mkdir telas
+          foto() {
+            nome=$1; shift
+            xcrun simctl launch --terminate-running-process "$id" br.com.transcreve.app \
+              -AppleLanguages '(pt-BR)' -AppleLocale pt_BR "$@"
+            sleep 6
+            xcrun simctl io "$id" screenshot "telas/$nome.png"
+          }
+          foto aquecimento -tela pronto
+          for tela in baixando pronto esperando ouvindo pausado responder responder-mostrar conversa ajustes; do
+            foto "$tela" -tela "$tela"
+          done
+          foto claro-ouvindo -tela ouvindo -altoContraste NO
+          foto claro-pausado -tela pausado -altoContraste NO
+          xcrun simctl ui "$id" content_size accessibility-large
+          foto letra-grande -tela pronto
+          rm telas/aquecimento.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telas
+          path: telas
+          if-no-files-found: error

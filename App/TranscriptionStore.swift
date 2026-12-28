@@ -17,6 +17,12 @@ final class TranscriptionStore {
     private(set) var lines: [TranscriptLine] = []
     private(set) var partial = ""
     private(set) var isHearingVoice = false
+    /// Há fala já ouvida que ainda está virando texto.
+    private(set) var isWriting = false
+    /// Está ouvindo, mas faz tempo que não aparece voz.
+    private(set) var isQuiet = false
+    /// Volume real do microfone, de 0 a 1.
+    private(set) var level = 0.0
     /// Aviso visível quando a escuta para sem a pessoa pedir.
     var notice: String?
     private(set) var needsMicrophonePermission = false
@@ -29,10 +35,17 @@ final class TranscriptionStore {
     @ObservationIgnored private var lastPartialCount = 0
     @ObservationIgnored private var utterance = 0
     @ObservationIgnored private var lastVoice = Date.distantPast
+    @ObservationIgnored private var quietSince = Date()
     @ObservationIgnored private var listenTask: Task<Void, Never>?
     @ObservationIgnored private var workerTask: Task<Void, Never>?
 
     init() {
+        #if DEBUG
+        if let demo = Self.demo {
+            showDemo(demo)
+            return
+        }
+        #endif
         lines = Self.readSavedLines()
         removeExpired()
         microphone.onInterruption = { [weak self] in
@@ -48,6 +61,9 @@ final class TranscriptionStore {
     // MARK: Modelo
 
     func load(_ model: SpeechModel) async {
+        #if DEBUG
+        if Self.demo != nil { return }
+        #endif
         guard loadedModel != model else { return }
         if phase == .listening { pause() }
         loadedModel = model
@@ -108,6 +124,7 @@ final class TranscriptionStore {
             return
         }
 
+        quietSince = Date()
         phase = .listening
         UIApplication.shared.isIdleTimerDisabled = true
         lastPartialCount = 0
@@ -127,7 +144,9 @@ final class TranscriptionStore {
         microphone.stop()
         handle(segmenter.push(microphone.drain()), vibrates: false)
         handle(segmenter.flush(), vibrates: false)
-        isHearingVoice = false
+        if isHearingVoice { isHearingVoice = false }
+        isQuiet = false
+        level = 0
         phase = .ready // o que já foi falado ainda termina de ser transcrito
         UIApplication.shared.isIdleTimerDisabled = false
     }
@@ -147,9 +166,24 @@ final class TranscriptionStore {
     }
 
     private func collectAudio(vibrates: Bool) {
-        handle(segmenter.push(microphone.drain()), vibrates: vibrates)
-        isHearingVoice = segmenter.isSpeaking
-        if isHearingVoice { lastVoice = Date() }
+        let samples = microphone.drain()
+        updateLevel(samples)
+        handle(segmenter.push(samples), vibrates: vibrates)
+        let now = Date()
+        if segmenter.isSpeaking {
+            lastVoice = now
+            quietSince = now
+        }
+        // Só avisa a tela quando muda, para não redesenhar à toa.
+        if isHearingVoice != segmenter.isSpeaking { isHearingVoice = segmenter.isSpeaking }
+        let quiet = now.timeIntervalSince(quietSince) > 15
+        if isQuiet != quiet { isQuiet = quiet }
+    }
+
+    /// Sobe na hora e desce aos poucos, para o olho acompanhar.
+    private func updateLevel(_ samples: [Float]) {
+        let loudness = samples.isEmpty ? 0 : (Double(SpeechSegmenter.decibels(samples)) + 55) / 40
+        level = max(min(loudness, 1), level * 0.7, 0)
     }
 
     private func handle(_ events: [SpeechSegmenter.Event], vibrates: Bool) {
@@ -162,6 +196,7 @@ final class TranscriptionStore {
                 }
             case .finished(let samples):
                 queue.append(samples)
+                isWriting = true
                 utterance += 1
                 lastPartialCount = 0
             }
@@ -189,7 +224,10 @@ final class TranscriptionStore {
     }
 
     private func transcribeFinal(_ samples: [Float]) async {
-        defer { partial = "" }
+        defer {
+            partial = ""
+            isWriting = !queue.isEmpty
+        }
         guard !samples.isEmpty, let engine else { return }
         do {
             let output = try await engine.transcribe(samples, isFinal: true)
@@ -229,4 +267,34 @@ final class TranscriptionStore {
         guard let data = try? JSONEncoder().encode(lines) else { return }
         try? data.write(to: Self.fileURL, options: [.atomic, .completeFileProtection])
     }
+
+    // MARK: Telas de exemplo
+
+    #if DEBUG
+    /// Abre uma tela pronta, sem microfone nem modelo, para fotografar no
+    /// simulador. Uso: argumento de abertura `-tela ouvindo`.
+    static let demo = UserDefaults.standard.string(forKey: "tela")
+
+    private func showDemo(_ name: String) {
+        phase = .ready
+        switch name {
+        case "baixando":
+            phase = .downloading(0.42)
+        case "pronto":
+            break
+        case "esperando":
+            phase = .listening
+            level = 0.15
+        default:
+            lines = ["Oi, tudo bem com você?", "A consulta ficou marcada para quinta às duas.", "Fica na rua Aurora."]
+                .enumerated()
+                .map { TranscriptLine(text: $1, isUncertain: $0 == 2) }
+            guard name == "ouvindo" else { break }
+            phase = .listening
+            level = 0.9
+            isHearingVoice = true
+            partial = "Você quer que eu vá junto"
+        }
+    }
+    #endif
 }

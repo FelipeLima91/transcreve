@@ -35,6 +35,12 @@ A troca é feita nos Ajustes do app.
 
 O áudio não é gravado nem enviado. O texto da conversa fica salvo só no iPhone por até 48 horas, ou até você apagar. Se o app estiver fechado quando o prazo vencer, o texto é apagado na próxima abertura. A internet é usada apenas para baixar o modelo.
 
+## Telas
+
+Rosa é som, azul é texto e lilás é o som virando texto. A faixa do topo fica toda rosa com o microfone ligado, azul quando o iPhone fala e neutra com o microfone desligado. O estado também aparece escrito e com símbolo.
+
+O workflow **Fotografar telas** abre o app no simulador e guarda uma foto de cada tela.
+
 ## Código
 
 | Arquivo | Função |
@@ -45,6 +51,8 @@ O áudio não é gravado nem enviado. O texto da conversa fica salvo só no iPho
 | `TranscriptLine.swift` | Uma fala e o prazo de 48 horas |
 | `TranscriptionStore.swift` | Estado do app, prévia e texto final |
 | `TranscriptView.swift` | Tela principal |
+| `StatusHeader.swift` | Faixa que mostra se o iPhone está ouvindo |
+| `Brand.swift` | Cores, botões e símbolo do app |
 | `ExportView.swift` | Copiar, salvar ou enviar falas |
 | `ReplyView.swift` | Resposta em letra grande e em voz alta |
 | `VoicePlayer.swift` | Leitura do texto com a voz do iPhone |
