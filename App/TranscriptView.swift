@@ -222,7 +222,7 @@ struct TranscriptView: View {
                     if let pendingText {
                         HStack(spacing: fontSize * 0.4) {
                             // Somem assim que as primeiras palavras chegam.
-                            if store.partial.isEmpty { ThinkingDots(size: fontSize) }
+                            if store.liveText.isEmpty { ThinkingDots(size: fontSize) }
                             Text(pendingText)
                         }
                             .font(.system(size: fontSize, weight: .medium))
@@ -278,7 +278,7 @@ struct TranscriptView: View {
 
     /// O que já dá para mostrar antes de a fala ficar pronta.
     private var pendingText: String? {
-        if !store.partial.isEmpty { return store.partial + "…" }
+        if !store.liveText.isEmpty { return store.liveText + "…" }
         if isListening, store.isHearingVoice { return "Ouvindo" }
         if store.isWriting { return "Escrevendo" }
         return nil

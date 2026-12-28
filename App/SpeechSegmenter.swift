@@ -128,6 +128,18 @@ struct SpeechSegmenter {
         return updated
     }
 
+    /// Quantas falas da fila cabem juntas em uma janela do Whisper.
+    static func batchCount(of lengths: [Int]) -> Int {
+        var total = 0
+        var count = 0
+        for length in lengths {
+            total += length
+            if count > 0, total > 28 * sampleRate { break }
+            count += 1
+        }
+        return count
+    }
+
     static func decibels(_ frame: [Float]) -> Float {
         guard !frame.isEmpty else { return -100 }
         var sum: Float = 0

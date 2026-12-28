@@ -53,6 +53,12 @@ check(fan.finished.last.map { !$0.isEmpty } ?? false, "voz é detectada com vent
 let pause = run(tone(1, quiet) + tone(1, voice))
 check(pause.finished.count == 1, "pausar encerra a fala em andamento")
 
+let second = 16_000
+check(SpeechSegmenter.batchCount(of: []) == 0, "fila vazia não junta nada")
+check(SpeechSegmenter.batchCount(of: [3 * second]) == 1, "fala sozinha não espera outra")
+check(SpeechSegmenter.batchCount(of: Array(repeating: 5 * second, count: 8)) == 5, "fila acumulada é juntada até 28 s")
+check(SpeechSegmenter.batchCount(of: [25 * second, 5 * second]) == 1, "junção não passa do limite do Whisper")
+
 let spoken = Date(timeIntervalSince1970: 1_000_000)
 let line = TranscriptLine(date: spoken, text: "oi", isUncertain: false)
 check(!line.isExpired(at: spoken.addingTimeInterval(48 * 3_600 - 1)), "fala é mantida antes de 48 horas")

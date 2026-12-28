@@ -20,10 +20,13 @@ jobs:
           swiftc App/SpeechSegmenter.swift App/TranscriptLine.swift Tests/main.swift -o /tmp/segmenter-tests
           /tmp/segmenter-tests
 
-      - name: Compilar sem assinatura
+      - name: Compilar sem assinatura e sem baixar pacotes
         run: |
           set -euo pipefail
+          # Bloqueia o GitHub para provar que o projeto compila sozinho.
+          git config --global url."https://bloqueado.invalid/".insteadOf "https://github.com/"
           xcodebuild \
+            -scmProvider system \
             -project Transcreve.xcodeproj \
             -scheme Transcreve \
             -configuration Release \

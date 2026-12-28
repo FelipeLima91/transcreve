@@ -15,7 +15,14 @@ final class TranscriptionStore {
 
     private(set) var phase: Phase = .preparing
     private(set) var lines: [TranscriptLine] = []
+    /// Rascunho da fala em andamento.
     private(set) var partial = ""
+    /// Rascunhos das falas que o Whisper ainda está corrigindo, em ordem.
+    private(set) var drafts: [String] = []
+    /// Tudo que já dá para ler, mas ainda pode mudar.
+    var liveText: String { (drafts + [partial]).filter { !$0.isEmpty }.joined(separator: "\n") }
+    /// As palavras aparecem na hora, pelo reconhecimento do iPhone.
+    private(set) var isInstant = false
     private(set) var isHearingVoice = false
     /// Há fala já ouvida que ainda está virando texto.
     private(set) var isWriting = false
@@ -37,6 +44,7 @@ final class TranscriptionStore {
     @ObservationIgnored private var engine: SpeechEngine?
     @ObservationIgnored private var loadedModel: SpeechModel?
     @ObservationIgnored private let microphone = MicrophoneCapture()
+    @ObservationIgnored private let live = LiveTranscriber()
     @ObservationIgnored private var segmenter = SpeechSegmenter()
     @ObservationIgnored private var queue: [[Float]] = []
     @ObservationIgnored private var lastPartialCount = 0
@@ -55,6 +63,11 @@ final class TranscriptionStore {
         #endif
         lines = Self.readSavedLines()
         removeExpired()
+        microphone.onBuffer = live.receiver
+        live.onText = { [weak self] text in
+            guard let self, self.phase == .listening else { return }
+            self.partial = text
+        }
         microphone.onInterruption = { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, self.phase == .listening else { return }
@@ -125,8 +138,10 @@ final class TranscriptionStore {
         #if DEBUG
         if Self.demo != nil { return }
         #endif
-        let isAllowed = await AVAudioApplication.requestRecordPermission()
-        guard !isAllowed else { return }
+        guard await !AVAudioApplication.requestRecordPermission() else {
+            await LiveTranscriber.requestPermission()
+            return
+        }
         needsMicrophonePermission = true
         notice = "O app precisa do microfone. Libere em Ajustes > Transcreve > Microfone."
     }
@@ -161,14 +176,17 @@ final class TranscriptionStore {
         do {
             segmenter = SpeechSegmenter()
             _ = microphone.drain()
+            live.start()
             try microphone.start()
         } catch {
+            live.stop()
             // Tenta de novo sozinho; avisa só na primeira falha.
             if !startFailed { notice = "O microfone está ocupado. A escuta começa sozinha quando ele for liberado." }
             startFailed = true
             return
         }
 
+        isInstant = live.isRunning
         startFailed = false
         needsMicrophonePermission = false
         notice = nil
@@ -192,6 +210,8 @@ final class TranscriptionStore {
         microphone.stop()
         handle(segmenter.push(microphone.drain()), vibrates: false)
         handle(segmenter.flush(), vibrates: false)
+        live.stop()
+        keepLeftoverDraft()
         if isHearingVoice { isHearingVoice = false }
         isQuiet = false
         level = 0
@@ -202,6 +222,7 @@ final class TranscriptionStore {
     func clear() {
         lines = []
         partial = ""
+        drafts = drafts.map { _ in "" }
         save()
     }
 
@@ -224,6 +245,7 @@ final class TranscriptionStore {
         }
         // Só avisa a tela quando muda, para não redesenhar à toa.
         if isHearingVoice != segmenter.isSpeaking { isHearingVoice = segmenter.isSpeaking }
+        if isInstant != live.isRunning { isInstant = live.isRunning }
         let quiet = now.timeIntervalSince(quietSince) > 15
         if isQuiet != quiet { isQuiet = quiet }
     }
@@ -238,12 +260,20 @@ final class TranscriptionStore {
         for event in events {
             switch event {
             case .started:
+                // O rascunho que já estava na tela é de uma fala anterior, baixinha.
+                if live.isRunning, !partial.isEmpty {
+                    keepLeftoverDraft()
+                    live.beginUtterance()
+                }
                 // Avisa pelo tato quando alguém volta a falar após 5 s de silêncio.
                 if vibrates, Date().timeIntervalSince(lastVoice) > 5 {
                     UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
                 }
             case .finished(let samples):
                 queue.append(samples)
+                drafts.append(partial)
+                partial = ""
+                live.beginUtterance()
                 isWriting = true
                 utterance += 1
                 lastPartialCount = 0
@@ -259,8 +289,8 @@ final class TranscriptionStore {
         workerTask = Task { [weak self] in
             while let self, self.phase == .listening || !self.queue.isEmpty {
                 if !self.queue.isEmpty {
-                    await self.transcribeFinal(self.queue.removeFirst())
-                } else if self.segmenter.isSpeaking,
+                    await self.transcribeNext()
+                } else if !self.live.isRunning, self.segmenter.isSpeaking,
                           self.segmenter.current.count - self.lastPartialCount >= SpeechSegmenter.sampleRate {
                     await self.transcribePartial()
                 } else {
@@ -271,21 +301,52 @@ final class TranscriptionStore {
         }
     }
 
-    private func transcribeFinal(_ samples: [Float]) async {
-        defer {
-            partial = ""
-            isWriting = !queue.isEmpty
+    /// O Whisper gasta quase o mesmo tempo com 2 ou com 25 segundos de áudio.
+    /// Se as falas acumularam, junta várias numa vez só para alcançar a conversa.
+    private func transcribeNext() async {
+        let count = SpeechSegmenter.batchCount(of: queue.map(\.count))
+        let samples = queue.prefix(count).flatMap { $0 }
+        queue.removeFirst(count)
+        await transcribeFinal(samples, utterances: count)
+    }
+
+    private func transcribeFinal(_ samples: [Float], utterances: Int) async {
+        var output: SpeechEngine.Output?
+        var hasFailed = false
+        if !samples.isEmpty, let engine {
+            do {
+                // Com fila, não gasta tempo tentando de novo um trecho difícil.
+                output = try await engine.transcribe(samples, retries: queue.isEmpty)
+            } catch {
+                hasFailed = true
+            }
         }
-        guard !samples.isEmpty, let engine else { return }
-        do {
-            let output = try await engine.transcribe(samples, isFinal: true)
-            guard !output.text.isEmpty else { return }
+        // Troca o rascunho pelo texto final de uma vez, sem piscar.
+        let draft = drafts.prefix(utterances).filter { !$0.isEmpty }.joined(separator: " ")
+        drafts.removeFirst(min(utterances, drafts.count))
+        isWriting = !queue.isEmpty
+        if let output, !output.text.isEmpty {
             lines.append(TranscriptLine(text: output.text, isUncertain: output.isUncertain))
-            save()
-        } catch {
-            // Nunca perde uma fala em silêncio: mostra que algo foi dito.
+        } else if !draft.isEmpty {
+            // Nunca some com algo que a pessoa já leu na tela.
+            lines.append(TranscriptLine(text: draft, isUncertain: true))
+        } else if hasFailed {
+            // Nem perde uma fala em silêncio: mostra que algo foi dito.
             lines.append(TranscriptLine(text: "[fala não transcrita]", isUncertain: true))
+        } else {
+            return
         }
+        save()
+    }
+
+    /// Fala baixa demais para o detector, mas que o iPhone entendeu.
+    private func keepLeftoverDraft() {
+        guard !partial.isEmpty else { return }
+        queue.append([])
+        drafts.append(partial)
+        partial = ""
+        isWriting = true
+        startWorker()
     }
 
     private func transcribePartial() async {
@@ -293,10 +354,13 @@ final class TranscriptionStore {
         let samples = segmenter.current
         let current = utterance
         lastPartialCount = samples.count
-        guard let output = try? await engine.transcribe(samples, isFinal: false) else { return }
-        // Se a fala terminou nesse meio tempo, a prévia fica até sair a versão final.
-        if !output.text.isEmpty, utterance == current || !queue.isEmpty {
+        guard let output = try? await engine.transcribe(samples, retries: false) else { return }
+        guard !output.text.isEmpty else { return }
+        if utterance == current {
             partial = output.text
+        } else if utterance == current + 1, !drafts.isEmpty {
+            // A fala terminou nesse meio tempo: vira o rascunho dela.
+            drafts[drafts.count - 1] = output.text
         }
     }
 
@@ -346,6 +410,7 @@ final class TranscriptionStore {
             lines = ["Oi, tudo bem com você?", "A consulta ficou marcada para quinta às duas.", "Fica na rua Aurora."]
                 .enumerated()
                 .map { TranscriptLine(text: $1, isUncertain: $0 == 2) }
+            isInstant = true
             isMuted = name == "pausado"
             guard name == "ouvindo" || name.hasPrefix("responder") else { break }
             phase = .listening

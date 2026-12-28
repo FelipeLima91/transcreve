@@ -10,7 +10,7 @@ Cada fala é apagada do app 48 horas depois. Para guardar, toque no ícone de co
 
 Precisa de Xcode 16 ou mais novo e iPhone com iOS 17 ou mais novo.
 
-1. Clone o repositório e abra `Transcreve.xcodeproj`. O Xcode baixa o WhisperKit sozinho.
+1. Clone o repositório e abra `Transcreve.xcodeproj`. O WhisperKit já vem junto, em `Pacotes/`, então o Xcode não precisa baixar nada.
 2. Em **Xcode > Settings > Accounts**, entre com seu Apple ID.
 3. No alvo **Transcreve > Signing & Capabilities**, escolha seu time (Personal Team serve).
 4. Se o Xcode disser que o identificador já está em uso, troque `br.com.transcreve.app` por um seu.
@@ -33,7 +33,7 @@ A troca é feita nos Ajustes do app.
 
 ## Privacidade
 
-O áudio não é gravado nem enviado. O texto da conversa fica salvo só no iPhone por até 48 horas, ou até você apagar. Se o app estiver fechado quando o prazo vencer, o texto é apagado na próxima abertura. A internet é usada apenas para baixar o modelo.
+O áudio não é gravado nem enviado. O reconhecimento do iPhone, que mostra as palavras na hora, é usado só no modo que roda no aparelho. O texto da conversa fica salvo só no iPhone por até 48 horas, ou até você apagar. Se o app estiver fechado quando o prazo vencer, o texto é apagado na próxima abertura. A internet é usada apenas para baixar o modelo.
 
 ## Telas
 
@@ -49,6 +49,7 @@ O workflow **Fotografar telas** abre o app no simulador e guarda uma foto de cad
 |---|---|
 | `MicrophoneCapture.swift` | Microfone, conversão para 16 kHz, interrupções |
 | `SpeechSegmenter.swift` | Detecta voz e separa as falas |
+| `LiveTranscriber.swift` | Rascunho na hora, com o reconhecimento do iPhone |
 | `SpeechModel.swift` | Download e uso do WhisperKit |
 | `TranscriptLine.swift` | Uma fala e o prazo de 48 horas |
 | `TranscriptionStore.swift` | Estado do app, prévia e texto final |
