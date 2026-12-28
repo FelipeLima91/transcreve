@@ -43,7 +43,7 @@ struct TranscriptView: View {
     var body: some View {
         VStack(spacing: 0) {
             StatusHeader(status: status) {
-                if isListening {
+                if isListening, !player.isSpeaking {
                     HeaderButton(symbol: "pause.fill", label: "Pausar microfone") { store.mute() }
                 } else if isWriting, store.isMuted {
                     HeaderButton(symbol: "mic.fill", label: "Ligar microfone") { store.unmute() }
@@ -178,7 +178,7 @@ struct TranscriptView: View {
                     .frame(maxWidth: 320)
             }
         case .ready, .listening:
-            if !store.lines.isEmpty || !store.partial.isEmpty {
+            if !store.lines.isEmpty || pendingText != nil {
                 transcript
             } else if isListening {
                 MessageView(
@@ -249,7 +249,14 @@ struct TranscriptView: View {
             .onAppear { proxy.scrollTo("fim", anchor: .bottom) }
             // A área muda com o teclado e com a tela dividida.
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in
-                if followsText { proxy.scrollTo("fim", anchor: .bottom) }
+                guard followsText else { return }
+                proxy.scrollTo("fim", anchor: .bottom)
+                // De novo depois que o teclado termina de subir ou descer,
+                // senão a última fala fica cortada.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    if followsText { proxy.scrollTo("fim", anchor: .bottom) }
+                }
             }
             .onChange(of: store.lines) { if followsText { proxy.scrollTo("fim", anchor: .bottom) } }
             .onChange(of: pendingText) { if followsText { proxy.scrollTo("fim", anchor: .bottom) } }
