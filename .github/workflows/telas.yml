@@ -78,6 +78,7 @@ jobs:
           xcrun simctl ui "$id" content_size accessibility-large
           foto letra-grande -tela desligado
           foto letra-grande-ouvindo -tela ouvindo
+          foto letra-grande-escrever -tela responder
           rm telas/aquecimento.png
 
       - uses: actions/upload-artifact@v4

@@ -4,25 +4,49 @@ struct TranscriptView: View {
     @Environment(TranscriptionStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     @AppStorage("modelo") private var modelID = SpeechModel.recommended.rawValue
     @AppStorage("tamanhoLetra") private var fontSize = 32.0
     @AppStorage("altoContraste") private var highContrast = true
     @AppStorage("vibrar") private var vibrates = true
+    /// Parte da tela dividida que fica com a transcrição.
+    @AppStorage("divisao") private var topShare = 0.5
 
     @State private var showsSettings = false
-    @State private var showsReply = false
+    @State private var isWriting = false
+    @State private var replyText = ""
+    @State private var player = VoicePlayer()
     @State private var showsExport = false
     @State private var followsText = true
 
     private var model: SpeechModel { SpeechModel(rawValue: modelID) ?? .recommended }
     private var isListening: Bool { store.phase == .listening }
+    private var isLandscape: Bool { verticalSizeClass == .compact }
+    private var split: AnyLayout {
+        isLandscape ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+    }
+
+    /// Deixa claro quem está usando o som: o microfone ou o alto-falante.
+    private var status: ListeningStatus {
+        if player.isSpeaking {
+            return ListeningStatus(
+                tone: .speaking, symbol: "speaker.wave.3.fill", title: "iPhone falando",
+                detail: store.needsMicrophonePermission ? "Microfone desligado" : "Depois volta a ouvir sozinho"
+            )
+        }
+        var status = store.status
+        if isWriting, store.isMuted, store.phase == .ready { status.detail = "Toque no microfone para ligar" }
+        return status
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            StatusHeader(status: store.status) {
+            StatusHeader(status: status) {
                 if isListening {
                     HeaderButton(symbol: "pause.fill", label: "Pausar microfone") { store.mute() }
+                } else if isWriting, store.isMuted {
+                    HeaderButton(symbol: "mic.fill", label: "Ligar microfone") { store.unmute() }
                 }
                 if !store.lines.isEmpty {
                     HeaderButton(symbol: "square.and.arrow.up", label: "Salvar, copiar ou apagar conversa") {
@@ -32,8 +56,24 @@ struct TranscriptView: View {
                 HeaderButton(symbol: "gearshape.fill", label: "Ajustes") { showsSettings = true }
             }
             if let notice = store.notice { noticeCard(notice) }
-            content.frame(maxWidth: .infinity, maxHeight: .infinity)
-            bottomBar
+            // Escrevendo, a tela se divide: a conversa continua à vista em cima
+            // (ou ao lado, com o iPhone deitado) e o texto fica embaixo.
+            GeometryReader { area in
+                split {
+                    content
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(height: isWriting && !isLandscape ? area.size.height * topShare : nil)
+                    if isWriting {
+                        ReplyView(text: $replyText, player: player) { isWriting = false }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .overlay(alignment: .top) {
+                                if !isLandscape { divider(height: area.size.height) }
+                            }
+                    }
+                }
+            }
+            .coordinateSpace(.named("divisão"))
+            if !isWriting { bottomBar }
         }
         .background(Brand.background.ignoresSafeArea())
         .preferredColorScheme(highContrast ? .dark : nil)
@@ -63,12 +103,11 @@ struct TranscriptView: View {
             )
         }
         .sheet(isPresented: $showsExport) { ExportView() }
-        .fullScreenCover(isPresented: $showsReply) { ReplyView() }
         #if DEBUG
         .onAppear {
             showsSettings = TranscriptionStore.demo == "ajustes"
             showsExport = TranscriptionStore.demo == "conversa"
-            showsReply = TranscriptionStore.demo?.hasPrefix("responder") == true
+            isWriting = TranscriptionStore.demo?.hasPrefix("responder") == true
         }
         #endif
     }
@@ -191,6 +230,10 @@ struct TranscriptView: View {
             // Arrastar para reler desliga a rolagem automática.
             .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in followsText = false })
             .onAppear { proxy.scrollTo("fim", anchor: .bottom) }
+            // A área muda com o teclado e com a tela dividida.
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in
+                if followsText { proxy.scrollTo("fim", anchor: .bottom) }
+            }
             .onChange(of: store.lines) { if followsText { proxy.scrollTo("fim", anchor: .bottom) } }
             .onChange(of: pendingText) { if followsText { proxy.scrollTo("fim", anchor: .bottom) } }
             .overlay(alignment: .bottom) {
@@ -217,6 +260,37 @@ struct TranscriptView: View {
         return nil
     }
 
+    // MARK: Tela dividida
+
+    /// Alça entre a transcrição e o texto. Arrastar dá mais espaço a um dos dois.
+    private func divider(height: CGFloat) -> some View {
+        Image(systemName: "line.3.horizontal")
+            .font(.subheadline.bold())
+            .foregroundStyle(Brand.secondaryText)
+            .frame(width: 64, height: 26)
+            .background(Brand.surface, in: Capsule())
+            .overlay { Capsule().strokeBorder(Brand.outline, lineWidth: 1.5) }
+            // Área de toque maior que o desenho.
+            .frame(width: 110, height: 44)
+            .contentShape(Rectangle())
+            .offset(y: -22)
+            .gesture(
+                DragGesture(minimumDistance: 2, coordinateSpace: .named("divisão")).onChanged { drag in
+                    setTopShare(drag.location.y / max(height, 1))
+                }
+            )
+            .accessibilityElement()
+            .accessibilityLabel("Divisão da tela")
+            .accessibilityValue("Transcrição com \(Int((topShare * 100).rounded())) por cento")
+            .accessibilityAdjustableAction { direction in
+                setTopShare(topShare + (direction == .increment ? 0.1 : -0.1))
+            }
+    }
+
+    private func setTopShare(_ share: Double) {
+        topShare = min(max(share, 0.25), 0.7)
+    }
+
     // MARK: Rodapé
 
     private var bottomBar: some View {
@@ -233,7 +307,10 @@ struct TranscriptView: View {
                 .accessibilityLabel("Ligar microfone")
             }
 
-            Button { showsReply = true } label: {
+            Button {
+                followsText = true
+                isWriting = true
+            } label: {
                 Label("Escrever", systemImage: "keyboard")
             }
             .buttonStyle(.brand(.text))

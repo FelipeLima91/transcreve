@@ -52,7 +52,7 @@ struct BrandButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: verticalSizeClass == .compact ? 46 : 60)
             .background(isEnabled ? fill : Brand.surface, in: Capsule())
             .overlay {
-                if kind == .quiet { Capsule().strokeBorder(Brand.outline, lineWidth: 2) }
+                if kind == .quiet || !isEnabled { Capsule().strokeBorder(Brand.outline, lineWidth: 2) }
             }
             .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)

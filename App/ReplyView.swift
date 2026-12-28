@@ -1,14 +1,17 @@
 import SwiftUI
 
-/// Escreve a resposta em letra grande e lê em voz alta. O microfone fica
-/// ligado enquanto a pessoa digita e só desliga durante a leitura.
+/// Metade de baixo da tela: escreve em letra grande e lê em voz alta, com a
+/// transcrição andando na metade de cima. O microfone fica ligado enquanto a
+/// pessoa digita e só desliga durante a leitura.
 struct ReplyView: View {
+    /// Fica na tela principal, para o texto não se perder ao fechar.
+    @Binding var text: String
+    let player: VoicePlayer
+    let close: () -> Void
+
     @Environment(TranscriptionStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var isTyping: Bool
-    @State private var text = ""
-    @State private var player = VoicePlayer()
     @State private var speechFailed = false
     /// Quantas leituras chegaram ao fim; vibra a cada uma.
     @State private var finishedCount = 0
@@ -18,27 +21,16 @@ struct ReplyView: View {
 
     private var isBlank: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-    /// Deixa claro quem está usando o som: o microfone ou o alto-falante.
-    private var status: ListeningStatus {
-        if player.isSpeaking {
-            return ListeningStatus(
-                tone: .speaking, symbol: "speaker.wave.3.fill", title: "iPhone falando",
-                detail: store.needsMicrophonePermission ? "Microfone desligado" : "Depois volta a ouvir sozinho"
-            )
-        }
-        return store.status
-    }
-
     var body: some View {
         VStack(spacing: 0) {
-            StatusHeader(status: status) {
-                HeaderButton(symbol: "xmark", label: "Fechar") { dismiss() }
-            }
-            if let heard { heardStrip(heard) }
             editor
             bottomBar
         }
-        .background(Brand.background.ignoresSafeArea())
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
+                .fill(Brand.surface)
+                .ignoresSafeArea(edges: [.bottom, .horizontal])
+        }
         .onAppear {
             isTyping = true
             store.unmute()
@@ -65,25 +57,6 @@ struct ReplyView: View {
         }
     }
 
-    // MARK: O que a outra pessoa está dizendo
-
-    private var heard: String? {
-        store.partial.isEmpty ? store.lines.last?.text : store.partial + "…"
-    }
-
-    private func heardStrip(_ heard: String) -> some View {
-        Text(heard)
-            .font(.title3.weight(.medium))
-            .foregroundStyle(store.partial.isEmpty ? Brand.olderText : Brand.mix)
-            .lineLimit(2)
-            .truncationMode(.head) // o fim da frase é o que acabou de ser dito
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal)
-            .padding(.vertical, 10)
-            .background(Brand.surface)
-            .accessibilityLabel("Última fala: \(heard)")
-    }
-
     // MARK: Texto
 
     private var editor: some View {
@@ -95,7 +68,7 @@ struct ReplyView: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.top, 4)
+        .padding(.top, 14) // espaço da alça
     }
 
     private func typedText(size: CGFloat) -> some View {
@@ -106,7 +79,7 @@ struct ReplyView: View {
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
                     Text("Escreva aqui")
-                        .font(.system(size: 44, weight: .bold))
+                        .font(.system(size: size, weight: .bold))
                         .foregroundStyle(Brand.secondaryText)
                         .padding(.leading, 5)
                         .padding(.top, 8)
@@ -176,22 +149,21 @@ struct ReplyView: View {
 
     // MARK: Rodapé
 
+    /// Uma linha só, para sobrar espaço para o texto acima do teclado.
     private var bottomBar: some View {
-        VStack(spacing: 8) {
-            HStack {
-                if isTyping {
-                    smallButton("Fechar teclado", symbol: "keyboard.chevron.compact.down") { isTyping = false }
+        HStack(spacing: 8) {
+            iconButton("Fechar", symbol: "xmark", action: close)
+            if isTyping {
+                iconButton("Esconder teclado", symbol: "keyboard.chevron.compact.down") { isTyping = false }
+            }
+            if !text.isEmpty, !player.isSpeaking {
+                iconButton("Limpar texto", symbol: "eraser.fill") {
+                    cleared = text
+                    text = ""
+                    isTyping = true
                 }
-                Spacer(minLength: 8)
-                if !text.isEmpty, !player.isSpeaking {
-                    smallButton("Limpar", symbol: "xmark.circle.fill") {
-                        cleared = text
-                        text = ""
-                        isTyping = true
-                    }
-                } else if text.isEmpty, let cleared {
-                    smallButton("Desfazer", symbol: "arrow.uturn.backward") { text = cleared }
-                }
+            } else if text.isEmpty, let cleared {
+                iconButton("Desfazer", symbol: "arrow.uturn.backward") { text = cleared }
             }
             Button {
                 if player.isSpeaking { player.stop() } else { speak() }
@@ -199,7 +171,7 @@ struct ReplyView: View {
                 if player.isSpeaking {
                     Label("Parar", systemImage: "stop.fill")
                 } else if justFinished {
-                    Label("Terminou de falar", systemImage: "checkmark.circle.fill")
+                    Label("Terminou", systemImage: "checkmark.circle.fill")
                 } else {
                     Label("Falar", systemImage: "speaker.wave.2.fill")
                 }
@@ -207,21 +179,21 @@ struct ReplyView: View {
             .buttonStyle(.brand(player.isSpeaking ? .quiet : .text))
             .disabled(isBlank && !player.isSpeaking)
         }
-        .padding(.horizontal)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 
-    private func smallButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+    private func iconButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: symbol)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .background(Brand.surface, in: Capsule())
+            Image(systemName: symbol)
+                .font(.title3.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .frame(width: 48, height: 48)
+                .background(Brand.background, in: Circle())
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 
     // MARK: Som
