@@ -55,6 +55,15 @@ final class VoicePlayer: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        finish(utterance)
+    }
+
+    /// O sistema também pode cortar a leitura, por exemplo numa ligação.
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        finish(utterance)
+    }
+
+    private nonisolated func finish(_ utterance: AVSpeechUtterance) {
         let id = ObjectIdentifier(utterance)
         Task { @MainActor in
             // Ignora avisos atrasados de uma leitura que já foi parada.

@@ -24,8 +24,13 @@ struct ExportView: View {
                 }
                 .listRowBackground(Brand.surface)
                 Section {
-                    Button("Apagar toda a conversa", systemImage: "trash", role: .destructive) { confirmsClear = true }
-                        .tint(.red)
+                    Button(role: .destructive) { confirmsClear = true } label: {
+                        Label {
+                            Text("Apagar toda a conversa")
+                        } icon: {
+                            Image(systemName: "trash").foregroundStyle(.red)
+                        }
+                    }
                 }
                 .listRowBackground(Brand.surface)
             }

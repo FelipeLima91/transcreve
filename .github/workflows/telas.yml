@@ -49,9 +49,27 @@ jobs:
           }
           foto aquecimento -tela pronto
           espera=3
-          for tela in baixando pronto esperando ouvindo pausado responder responder-mostrar responder-ouvindo responder-falando conversa ajustes; do
+          for tela in baixando pronto esperando ouvindo pausado responder responder-mostrar responder-ouvindo conversa ajustes; do
             foto "$tela" -tela "$tela"
           done
+          # A leitura dura poucos segundos: fotografa em sequência e mostra a cor da faixa.
+          cor() {
+            sips -s format bmp "$1" --out /tmp/cor.bmp >/dev/null
+            python3 -c '
+          import struct, sys
+          d = open("/tmp/cor.bmp", "rb").read()
+          start, w, h, bpp = struct.unpack("<I", d[10:14])[0], *struct.unpack("<ii", d[18:26]), struct.unpack("<H", d[28:30])[0]
+          row = (w * bpp // 8 + 3) // 4 * 4
+          y = 230 if h < 0 else h - 1 - 230
+          b, g, r = d[start + y * row + 60 * bpp // 8:][:3]
+          print(sys.argv[1], "faixa", (r, g, b), "AZUL" if b > 200 and b > r * 2 else "outra")' "$1"
+          }
+          espera=0.5 foto falando-0 -tela responder-falando
+          for n in 1 2 3 4 5 6 7 8 9; do
+            xcrun simctl io "$id" screenshot "telas/falando-$n.png"
+            sleep 0.5
+          done
+          for f in telas/falando-*.png; do cor "$f"; done
           foto claro-ouvindo -tela ouvindo -altoContraste NO
           foto claro-pausado -tela pausado -altoContraste NO
           xcrun simctl ui "$id" content_size accessibility-large
