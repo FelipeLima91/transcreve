@@ -289,6 +289,7 @@ final class TranscriptionStore {
             lines = ["Oi, tudo bem com você?", "A consulta ficou marcada para quinta às duas.", "Fica na rua Aurora."]
                 .enumerated()
                 .map { TranscriptLine(text: $1, isUncertain: $0 == 2) }
+            if name == "pausado" { notice = "A escuta foi pausada quando você saiu do app." }
             guard name == "ouvindo" || name.hasPrefix("responder") else { break }
             phase = .listening
             level = 0.9

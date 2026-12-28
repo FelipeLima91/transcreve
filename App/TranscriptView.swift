@@ -69,8 +69,20 @@ struct TranscriptView: View {
 
     private func noticeCard(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(text, systemImage: "exclamationmark.triangle.fill")
-                .font(.body.weight(.semibold))
+            HStack(alignment: .top) {
+                Label(text, systemImage: "exclamationmark.triangle.fill")
+                    .font(.body.weight(.semibold))
+                Spacer(minLength: 4)
+                Button { store.notice = nil } label: {
+                    Image(systemName: "xmark")
+                        .font(.body.bold())
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(-10)
+                .accessibilityLabel("Fechar aviso")
+            }
             if store.needsMicrophonePermission, let url = URL(string: UIApplication.openSettingsURLString) {
                 Button("Abrir Ajustes") { openURL(url) }
                     .buttonStyle(.bordered)
@@ -204,7 +216,7 @@ struct TranscriptView: View {
             .disabled(!isListening && store.phase != .ready)
 
             Button { showsReply = true } label: {
-                Label("Responder", systemImage: "keyboard")
+                Label("Escrever", systemImage: "keyboard")
             }
             .buttonStyle(.brand(.text))
         }

@@ -2,7 +2,7 @@
 
 App de iPhone que mostra em texto grande o que as pessoas falam, em português. A transcrição usa o [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift) e roda no próprio aparelho.
 
-Em **Responder**, você digita um texto em letra grande e toca em **Falar** para o iPhone ler em voz alta. O microfone fica ligado enquanto você digita e só desliga durante a leitura.
+Em **Escrever**, você digita um texto em letra grande e toca em **Falar** para o iPhone ler em voz alta. Cada palavra fica marcada na hora em que é dita, e o app avisa e vibra quando termina. O microfone fica ligado enquanto você digita e só desliga durante a leitura.
 
 Cada fala é apagada do app 48 horas depois. Para guardar, toque no ícone de compartilhar, escolha as falas e use **Copiar**, **Salvar** ou **Enviar**.
 

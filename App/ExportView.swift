@@ -8,10 +8,15 @@ struct ExportView: View {
     @State private var selected: Set<UUID> = []
     @State private var showsSaver = false
     @State private var message: String?
+    @State private var copyCount = 0
     @State private var confirmsClear = false
 
     private var chosen: [TranscriptLine] { store.lines.filter { selected.contains($0.id) } }
     private var text: String { chosen.map(\.text).joined(separator: "\n") }
+    private var copyTitle: String {
+        if allSelected || chosen.isEmpty { return "Copiar tudo" }
+        return chosen.count == 1 ? "Copiar 1 fala" : "Copiar \(chosen.count) falas"
+    }
     private var allSelected: Bool { chosen.count == store.lines.count }
 
     var body: some View {
@@ -47,10 +52,11 @@ struct ExportView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Fechar") { dismiss() }
+                    Button("Fechar", systemImage: "xmark") { dismiss() }
+                        .labelStyle(.iconOnly)
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button(allSelected ? "Desmarcar todas" : "Marcar todas") {
+                    Button(allSelected ? "Desmarcar" : "Marcar todas") {
                         selected = allSelected ? [] : Set(store.lines.map(\.id))
                     }
                     .disabled(store.lines.isEmpty)
@@ -59,6 +65,7 @@ struct ExportView: View {
         }
         .onAppear { selected = Set(store.lines.map(\.id)) }
         .onChange(of: selected) { message = nil }
+        .sensoryFeedback(.success, trigger: copyCount)
         .fileExporter(
             isPresented: $showsSaver,
             document: TextFile(text: text),
@@ -104,8 +111,9 @@ struct ExportView: View {
             Button {
                 UIPasteboard.general.string = text
                 message = "Texto copiado"
+                copyCount += 1
             } label: {
-                Label("Copiar", systemImage: "doc.on.doc")
+                Label(copyTitle, systemImage: "doc.on.doc")
             }
             .buttonStyle(.brand(.text))
             HStack(spacing: 8) {

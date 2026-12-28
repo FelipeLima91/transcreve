@@ -12,6 +12,11 @@ struct ReplyView: View {
     @State private var player = VoicePlayer()
     @State private var resumesListening = false
     @State private var speechFailed = false
+    /// Quantas leituras chegaram ao fim; vibra a cada uma.
+    @State private var finishedCount = 0
+    @State private var justFinished = false
+    /// Texto apagado por último, para poder desfazer.
+    @State private var cleared: String?
 
     private var isBlank: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var canTurnOnMicrophone: Bool { store.phase == .ready && !player.isSpeaking }
@@ -54,6 +59,14 @@ struct ReplyView: View {
             if old == .preparing, new == .ready { listen() }
         }
         .onDisappear { player.stop() }
+        .sensoryFeedback(.success, trigger: finishedCount)
+        .task(id: finishedCount) {
+            guard finishedCount > 0 else { return }
+            justFinished = true
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { justFinished = false }
+        }
+        .onChange(of: text) { justFinished = false }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .background, player.isSpeaking else { return }
             if resumesListening {
@@ -92,24 +105,72 @@ struct ReplyView: View {
 
     private var editor: some View {
         GeometryReader { area in
-            TextEditor(text: $text)
-                .font(.system(size: fontSize(in: area.size), weight: .bold))
-                .scrollContentBackground(.hidden)
-                .focused($isTyping)
-                .overlay(alignment: .topLeading) {
-                    if text.isEmpty {
-                        Text("Escreva aqui")
-                            .font(.system(size: 44, weight: .bold))
-                            .foregroundStyle(Brand.secondaryText)
-                            .padding(.leading, 5)
-                            .padding(.top, 8)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
-                }
+            if player.isSpeaking {
+                spokenText(size: fontSize(in: area.size))
+            } else {
+                typedText(size: fontSize(in: area.size))
+            }
         }
         .padding(.horizontal, 12)
         .padding(.top, 4)
+    }
+
+    private func typedText(size: CGFloat) -> some View {
+        TextEditor(text: $text)
+            .font(.system(size: size, weight: .bold))
+            .scrollContentBackground(.hidden)
+            .focused($isTyping)
+            .overlay(alignment: .topLeading) {
+                if text.isEmpty {
+                    Text("Escreva aqui")
+                        .font(.system(size: 44, weight: .bold))
+                        .foregroundStyle(Brand.secondaryText)
+                        .padding(.leading, 5)
+                        .padding(.top, 8)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+    }
+
+    /// Acompanha a voz: a palavra dita agora fica com fundo azul, o que já
+    /// foi dito fica forte e o que falta fica apagado.
+    private func spokenText(size: CGFloat) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                Text(markedText)
+                    .font(.system(size: size, weight: .bold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Mesmas margens do campo de texto, para nada pular.
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 8)
+                    .id("texto")
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .onChange(of: player.spokenWord) { _, word in
+                guard let word else { return }
+                let progress = Double(word.location) / Double(max(text.utf16.count, 1))
+                withAnimation { proxy.scrollTo("texto", anchor: UnitPoint(x: 0, y: progress)) }
+            }
+        }
+        .contentShape(Rectangle())
+        // Tocar no texto para a leitura e volta a escrever.
+        .onTapGesture {
+            player.stop()
+            isTyping = true
+        }
+    }
+
+    private var markedText: AttributedString {
+        guard let spoken = player.spokenWord, let word = Range(spoken, in: text) else {
+            return AttributedString(text)
+        }
+        var now = AttributedString(text[word])
+        now.foregroundColor = .white
+        now.backgroundColor = Brand.text
+        var next = AttributedString(text[word.upperBound...])
+        next.foregroundColor = Brand.secondaryText
+        return AttributedString(text[..<word.lowerBound]) + now + next
     }
 
     /// A maior letra em que o texto cabe inteiro, sem partir palavras.
@@ -139,20 +200,26 @@ struct ReplyView: View {
                     smallButton("Fechar teclado", symbol: "keyboard.chevron.compact.down") { isTyping = false }
                 }
                 Spacer(minLength: 8)
-                if !text.isEmpty {
+                if !text.isEmpty, !player.isSpeaking {
                     smallButton("Limpar", symbol: "xmark.circle.fill") {
+                        cleared = text
                         text = ""
                         isTyping = true
                     }
+                } else if text.isEmpty, let cleared {
+                    smallButton("Desfazer", symbol: "arrow.uturn.backward") { text = cleared }
                 }
             }
             Button {
                 if player.isSpeaking { player.stop() } else { speak() }
             } label: {
-                Label(
-                    player.isSpeaking ? "Parar" : "Falar",
-                    systemImage: player.isSpeaking ? "stop.fill" : "speaker.wave.2.fill"
-                )
+                if player.isSpeaking {
+                    Label("Parar", systemImage: "stop.fill")
+                } else if justFinished {
+                    Label("Terminou de falar", systemImage: "checkmark.circle.fill")
+                } else {
+                    Label("Falar", systemImage: "speaker.wave.2.fill")
+                }
             }
             .buttonStyle(.brand(player.isSpeaking ? .quiet : .text))
             .disabled(isBlank && !player.isSpeaking)
@@ -184,10 +251,14 @@ struct ReplyView: View {
     /// transcrição, e fecha o teclado para o texto aparecer bem grande.
     private func speak() {
         isTyping = false
+        justFinished = false
         resumesListening = store.phase == .listening
         store.pause()
         do {
-            try player.speak(text) { resumeListening() }
+            try player.speak(text) { finished in
+                if finished { finishedCount += 1 }
+                resumeListening()
+            }
         } catch {
             speechFailed = true
             resumeListening()
@@ -206,6 +277,9 @@ struct ReplyView: View {
         text = "Quero sim! Pode me buscar às uma e meia?"
         if name == "responder-fechado" { isTyping = false }
         if name == "responder-falando" { speak() }
+        if name == "responder-marcado" || name == "responder-terminou" { isTyping = false }
+        if name == "responder-marcado" { player.showDemo(word: (text as NSString).range(of: "buscar")) }
+        if name == "responder-terminou" { finishedCount = 1 }
     }
     #endif
 }

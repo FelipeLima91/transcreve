@@ -51,7 +51,7 @@ jobs:
           xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
           foto aquecimento -tela pronto
           espera=3
-          for tela in baixando pronto esperando ouvindo pausado responder-vazio responder responder-fechado conversa ajustes; do
+          for tela in baixando pronto esperando ouvindo pausado responder-vazio responder responder-fechado responder-marcado conversa ajustes; do
             foto "$tela" -tela "$tela"
           done
           # A leitura dura poucos segundos: fotografa em sequência e mostra a cor da faixa.
@@ -66,6 +66,7 @@ jobs:
           b, g, r = d[start + y * row + 60 * bpp // 8:][:3]
           print(sys.argv[1], "faixa", (r, g, b), "AZUL" if b > 200 and b > r * 2 else "outra")' "$1"
           }
+          espera=1.5 foto responder-terminou -tela responder-terminou
           espera=0.5 foto falando-0 -tela responder-falando
           for n in 1 2 3 4 5 6 7 8 9; do
             xcrun simctl io "$id" screenshot "telas/falando-$n.png"
