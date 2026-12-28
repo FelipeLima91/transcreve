@@ -94,7 +94,7 @@ struct StatusHeader<Actions: View>: View {
         .padding(.trailing, 8)
         .padding(.vertical, isCompact ? 4 : 12)
         .background { backdrop.ignoresSafeArea(edges: [.top, .horizontal]) }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: status.tone)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: status.tone)
     }
 
     private var indicator: some View {

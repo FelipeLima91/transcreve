@@ -262,18 +262,16 @@ struct TranscriptView: View {
 
     // MARK: Tela dividida
 
-    /// Alça entre a transcrição e o texto. Arrastar dá mais espaço a um dos dois.
+    /// Barrinha entre a transcrição e o texto. Arrastar dá mais espaço a um dos dois.
     private func divider(height: CGFloat) -> some View {
-        Image(systemName: "line.3.horizontal")
-            .font(.subheadline.bold())
-            .foregroundStyle(Brand.secondaryText)
-            .frame(width: 64, height: 26)
-            .background(Brand.surface, in: Capsule())
-            .overlay { Capsule().strokeBorder(Brand.outline, lineWidth: 1.5) }
+        // A mesma barrinha dos painéis do iOS.
+        Capsule()
+            .fill(Brand.secondaryText)
+            .frame(width: 40, height: 5)
             // Área de toque maior que o desenho.
-            .frame(width: 110, height: 44)
+            .frame(width: 140, height: 44)
             .contentShape(Rectangle())
-            .offset(y: -22)
+            .offset(y: -12)
             .gesture(
                 DragGesture(minimumDistance: 2, coordinateSpace: .named("divisão")).onChanged { drag in
                     setTopShare(drag.location.y / max(height, 1))

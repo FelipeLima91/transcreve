@@ -68,7 +68,7 @@ struct ReplyView: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.top, 14) // espaço da alça
+        .padding(.top, 18) // espaço da barrinha
     }
 
     private func typedText(size: CGFloat) -> some View {
