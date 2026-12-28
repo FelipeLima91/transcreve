@@ -55,6 +55,7 @@ struct TranscriptView: View {
                 }
                 HeaderButton(symbol: "gearshape.fill", label: "Ajustes") { showsSettings = true }
             }
+            LoadBadge(load: store.load) { showsSettings = true }
             if let notice = store.notice { noticeCard(notice) }
             // Escrevendo, a tela se divide: a conversa continua à vista em cima
             // (ou ao lado, com o iPhone deitado) e o texto fica embaixo.
@@ -82,6 +83,7 @@ struct TranscriptView: View {
                 }
                 .ignoresSafeArea()
         }
+        .animation(.easeInOut(duration: 0.3), value: store.load)
         .preferredColorScheme(highContrast ? .dark : nil)
         // Confirma pelo tato que o microfone ligou ou desligou.
         .sensoryFeedback(trigger: isListening) { _, isOn in isOn ? SensoryFeedback.success : SensoryFeedback.impact(weight: .medium) }
@@ -111,7 +113,7 @@ struct TranscriptView: View {
         .sheet(isPresented: $showsExport) { ExportView() }
         #if DEBUG
         .onAppear {
-            showsSettings = TranscriptionStore.demo == "ajustes"
+            showsSettings = ["ajustes", "velocidade"].contains(TranscriptionStore.demo)
             showsExport = TranscriptionStore.demo == "conversa"
             isWriting = TranscriptionStore.demo?.hasPrefix("responder") == true
         }

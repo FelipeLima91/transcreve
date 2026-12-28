@@ -59,6 +59,31 @@ check(SpeechSegmenter.batchCount(of: [3 * second]) == 1, "fala sozinha não espe
 check(SpeechSegmenter.batchCount(of: Array(repeating: 5 * second, count: 8)) == 5, "fila acumulada é juntada até 28 s")
 check(SpeechSegmenter.batchCount(of: [25 * second, 5 * second]) == 1, "junção não passa do limite do Whisper")
 
+let splitter = SpeechSegmenter()
+check(!splitter.mayBeSplit(tone(20, voice)) && long.finished.dropLast().allSatisfy(splitter.mayBeSplit), "fala cortada não entra na medida")
+
+var series = SpeedMeter.Series()
+check(series.typical == nil, "sem fala não há medida")
+for value in [1.0, 9, 2] { series.add(value) }
+check(series.typical == 2, "uma fala lenta não distorce a medida")
+for _ in 0..<30 { series.add(5) }
+check(series.values.count == SpeedMeter.Series.limit && series.typical == 5, "só as últimas falas contam")
+
+var monitor = LoadMonitor()
+let zero = Date(timeIntervalSince1970: 0)
+monitor.update(delay: 3, heat: .nominal, now: zero)
+check(monitor.load == .normal, "atraso pequeno não avisa")
+monitor.update(delay: 5, heat: .nominal, now: zero)
+check(monitor.load == .behind, "atraso grande avisa")
+monitor.update(delay: 0, heat: .nominal, now: zero.addingTimeInterval(1))
+check(monitor.load == .behind, "aviso não pisca")
+monitor.update(delay: 3, heat: .nominal, now: zero.addingTimeInterval(9))
+check(monitor.load == .behind, "aviso fica enquanto ainda há atraso")
+monitor.update(delay: 0, heat: .fair, now: zero.addingTimeInterval(10))
+check(monitor.load == .normal, "aviso some quando o texto alcança a conversa")
+monitor.update(delay: 9, heat: .serious, now: zero.addingTimeInterval(11))
+check(monitor.load == .hot, "calor é avisado antes do atraso")
+
 let spoken = Date(timeIntervalSince1970: 1_000_000)
 let line = TranscriptLine(date: spoken, text: "oi", isUncertain: false)
 check(!line.isExpired(at: spoken.addingTimeInterval(48 * 3_600 - 1)), "fala é mantida antes de 48 horas")

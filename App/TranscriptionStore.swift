@@ -28,6 +28,10 @@ final class TranscriptionStore {
     private(set) var isWriting = false
     /// Está ouvindo, mas faz tempo que não aparece voz.
     private(set) var isQuiet = false
+    /// Tempos medidos desde que o modelo abriu.
+    private(set) var speed = SpeedMeter()
+    /// Avisa quando o iPhone está quente ou não acompanha a conversa.
+    private(set) var load = PhoneLoad.normal
     /// Volume real do microfone, de 0 a 1.
     private(set) var level = 0.0
     /// Aviso visível quando a escuta para sem a pessoa pedir.
@@ -38,6 +42,14 @@ final class TranscriptionStore {
     /// Vibra quando alguém volta a falar.
     @ObservationIgnored var vibrates = true
 
+    /// Uma fala que espera o texto final. As datas servem só para medir.
+    private struct PendingUtterance {
+        let samples: [Float]
+        /// Começo da voz, se nenhuma palavra dela apareceu ainda.
+        var voiceStart: Date?
+        var voiceEnd: Date?
+    }
+
     /// O iPhone está lendo um texto em voz alta, então o microfone espera.
     @ObservationIgnored private var isSuspended = false
     @ObservationIgnored private var startFailed = false
@@ -46,7 +58,14 @@ final class TranscriptionStore {
     @ObservationIgnored private let microphone = MicrophoneCapture()
     @ObservationIgnored private let live = LiveTranscriber()
     @ObservationIgnored private var segmenter = SpeechSegmenter()
-    @ObservationIgnored private var queue: [[Float]] = []
+    @ObservationIgnored private var queue: [PendingUtterance] = []
+    @ObservationIgnored private var loadMonitor = LoadMonitor()
+    /// Começo da voz da fala atual, até a primeira palavra aparecer.
+    @ObservationIgnored private var voiceStart: Date?
+    /// Fim da fala mais antiga que o modelo está transcrevendo agora.
+    @ObservationIgnored private var workingSince: Date?
+    /// Muda quando a escuta para, para descartar medidas interrompidas.
+    @ObservationIgnored private var measuring = 0
     @ObservationIgnored private var lastPartialCount = 0
     @ObservationIgnored private var utterance = 0
     @ObservationIgnored private var lastVoice = Date.distantPast
@@ -66,7 +85,7 @@ final class TranscriptionStore {
         microphone.onBuffer = live.receiver
         live.onText = { [weak self] text in
             guard let self, self.phase == .listening else { return }
-            self.partial = text
+            self.showPartial(text)
         }
         microphone.onInterruption = { [weak self] in
             MainActor.assumeIsolated {
@@ -92,6 +111,7 @@ final class TranscriptionStore {
         await workerTask?.value
         guard loadedModel == model else { return }
         engine = nil
+        resetSpeed()
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
 
@@ -129,6 +149,7 @@ final class TranscriptionStore {
     func keepListening() async {
         while !Task.isCancelled {
             startIfPossible()
+            updateLoad()
             try? await Task.sleep(for: .seconds(1))
         }
     }
@@ -212,6 +233,7 @@ final class TranscriptionStore {
         handle(segmenter.flush(), vibrates: false)
         live.stop()
         keepLeftoverDraft()
+        discardMeasurements()
         if isHearingVoice { isHearingVoice = false }
         isQuiet = false
         level = 0
@@ -256,6 +278,41 @@ final class TranscriptionStore {
         level = max(min(loudness, 1), level * 0.7, 0)
     }
 
+    // MARK: Velocidade
+
+    func resetSpeed() { speed = SpeedMeter() }
+
+    private func updateLoad() {
+        #if DEBUG
+        if Self.demo != nil { return }
+        #endif
+        let oldest = workingSince ?? queue.lazy.compactMap(\.voiceEnd).first
+        loadMonitor.update(
+            delay: oldest.map { Date().timeIntervalSince($0) } ?? 0,
+            heat: ProcessInfo.processInfo.thermalState
+        )
+        if load != loadMonitor.load { load = loadMonitor.load }
+    }
+
+    /// Com a escuta parada o iOS pode congelar o app, e o tempo contado
+    /// não diria nada sobre a velocidade.
+    private func discardMeasurements() {
+        measuring += 1
+        voiceStart = nil
+        workingSince = nil
+        for index in queue.indices {
+            queue[index].voiceStart = nil
+            queue[index].voiceEnd = nil
+        }
+    }
+
+    private func showPartial(_ text: String) {
+        partial = text
+        guard !text.isEmpty, let start = voiceStart else { return }
+        speed.firstWords.add(Date().timeIntervalSince(start))
+        voiceStart = nil
+    }
+
     private func handle(_ events: [SpeechSegmenter.Event], vibrates: Bool) {
         for event in events {
             switch event {
@@ -265,12 +322,21 @@ final class TranscriptionStore {
                     keepLeftoverDraft()
                     live.beginUtterance()
                 }
+                // A voz começou no quadro que acabou de ser analisado.
+                voiceStart = Date(timeIntervalSinceNow: -SpeechSegmenter.frameDuration)
                 // Avisa pelo tato quando alguém volta a falar após 5 s de silêncio.
                 if vibrates, Date().timeIntervalSince(lastVoice) > 5 {
                     UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
                 }
             case .finished(let samples):
-                queue.append(samples)
+                // Fala cortada por ser longa não tem um fim de voz para medir.
+                let silence = Double(segmenter.silenceFramesToEnd) * SpeechSegmenter.frameDuration
+                queue.append(PendingUtterance(
+                    samples: samples,
+                    voiceStart: voiceStart,
+                    voiceEnd: segmenter.mayBeSplit(samples) ? nil : Date(timeIntervalSinceNow: -silence)
+                ))
+                voiceStart = nil
                 drafts.append(partial)
                 partial = ""
                 live.beginUtterance()
@@ -304,13 +370,18 @@ final class TranscriptionStore {
     /// O Whisper gasta quase o mesmo tempo com 2 ou com 25 segundos de áudio.
     /// Se as falas acumularam, junta várias numa vez só para alcançar a conversa.
     private func transcribeNext() async {
-        let count = SpeechSegmenter.batchCount(of: queue.map(\.count))
-        let samples = queue.prefix(count).flatMap { $0 }
+        let count = SpeechSegmenter.batchCount(of: queue.map(\.samples.count))
+        let batch = Array(queue.prefix(count))
         queue.removeFirst(count)
-        await transcribeFinal(samples, utterances: count)
+        workingSince = batch.lazy.compactMap(\.voiceEnd).first
+        await transcribeFinal(batch)
+        workingSince = nil
     }
 
-    private func transcribeFinal(_ samples: [Float], utterances: Int) async {
+    private func transcribeFinal(_ batch: [PendingUtterance]) async {
+        let samples = batch.flatMap(\.samples)
+        let round = measuring
+        let started = Date()
         var output: SpeechEngine.Output?
         var hasFailed = false
         if !samples.isEmpty, let engine {
@@ -322,11 +393,12 @@ final class TranscriptionStore {
             }
         }
         // Troca o rascunho pelo texto final de uma vez, sem piscar.
-        let draft = drafts.prefix(utterances).filter { !$0.isEmpty }.joined(separator: " ")
-        drafts.removeFirst(min(utterances, drafts.count))
+        let draft = drafts.prefix(batch.count).filter { !$0.isEmpty }.joined(separator: " ")
+        drafts.removeFirst(min(batch.count, drafts.count))
         isWriting = !queue.isEmpty
         if let output, !output.text.isEmpty {
             lines.append(TranscriptLine(text: output.text, isUncertain: output.isUncertain))
+            if round == measuring { record(batch, started: started) }
         } else if !draft.isEmpty {
             // Nunca some com algo que a pessoa já leu na tela.
             lines.append(TranscriptLine(text: draft, isUncertain: true))
@@ -339,10 +411,19 @@ final class TranscriptionStore {
         save()
     }
 
+    private func record(_ batch: [PendingUtterance], started: Date) {
+        let now = Date()
+        speed.model.add(now.timeIntervalSince(started))
+        for utterance in batch {
+            if let start = utterance.voiceStart { speed.firstWords.add(now.timeIntervalSince(start)) }
+            if let end = utterance.voiceEnd { speed.finalText.add(now.timeIntervalSince(end)) }
+        }
+    }
+
     /// Fala baixa demais para o detector, mas que o iPhone entendeu.
     private func keepLeftoverDraft() {
         guard !partial.isEmpty else { return }
-        queue.append([])
+        queue.append(PendingUtterance(samples: []))
         drafts.append(partial)
         partial = ""
         isWriting = true
@@ -357,10 +438,14 @@ final class TranscriptionStore {
         guard let output = try? await engine.transcribe(samples, retries: false) else { return }
         guard !output.text.isEmpty else { return }
         if utterance == current {
-            partial = output.text
+            showPartial(output.text)
         } else if utterance == current + 1, !drafts.isEmpty {
             // A fala terminou nesse meio tempo: vira o rascunho dela.
             drafts[drafts.count - 1] = output.text
+            if let last = queue.indices.last, let start = queue[last].voiceStart {
+                speed.firstWords.add(Date().timeIntervalSince(start))
+                queue[last].voiceStart = nil
+            }
         }
     }
 
@@ -389,6 +474,13 @@ final class TranscriptionStore {
 
     private func showDemo(_ name: String) {
         phase = .ready
+        for (first, final, model) in [(0.4, 1.6, 0.8), (0.5, 1.8, 0.9), (0.6, 2.1, 1.1)] {
+            speed.firstWords.add(first)
+            speed.finalText.add(final)
+            speed.model.add(model)
+        }
+        if name == "quente" { load = .hot }
+        if name == "atrasado" { load = .behind }
         switch name {
         case "baixando":
             phase = .downloading(0.42)
@@ -412,7 +504,7 @@ final class TranscriptionStore {
                 .map { TranscriptLine(text: $1, isUncertain: $0 == 2) }
             isInstant = true
             isMuted = name == "pausado"
-            guard name == "ouvindo" || name.hasPrefix("responder") else { break }
+            guard ["ouvindo", "quente", "atrasado"].contains(name) || name.hasPrefix("responder") else { break }
             phase = .listening
             level = 0.9
             isHearingVoice = true

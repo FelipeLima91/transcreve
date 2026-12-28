@@ -41,6 +41,8 @@ O app abre já ouvindo. Ao sair, o microfone desliga; ao voltar, ou depois de um
 
 Rosa é som, azul é texto e lilás é o som virando texto. A luz do topo fica rosa com o microfone ligado, azul quando o iPhone fala e apagada com o microfone desligado. As bolinhas acendem com o volume da voz. O estado também aparece escrito.
 
+Se o iPhone esquentar ou não acompanhar a conversa, um aviso amarelo aparece abaixo do topo e some sozinho. Em **Ajustes > Velocidade** dá para ver quanto o texto demora em cada modelo.
+
 O workflow **Fotografar telas** abre o app no simulador e guarda uma foto de cada tela.
 
 ## Código
@@ -56,6 +58,8 @@ O workflow **Fotografar telas** abre o app no simulador e guarda uma foto de cad
 | `TranscriptView.swift` | Tela principal |
 | `StatusHeader.swift` | Topo que diz se o iPhone está ouvindo |
 | `StatusGlow.swift` | Luz e bolinhas que mostram se ele ouve ou fala |
+| `SpeedMeter.swift` | Mede a demora do texto e decide quando avisar |
+| `LoadBadge.swift` | Aviso de iPhone quente ou sobrecarregado |
 | `Brand.swift` | Cores, botões e símbolo do app |
 | `ExportView.swift` | Copiar, salvar ou enviar falas |
 | `ReplyView.swift` | Resposta em letra grande e em voz alta |
@@ -64,7 +68,7 @@ O workflow **Fotografar telas** abre o app no simulador e guarda uma foto de cad
 Para testar a separação de falas e o prazo de 48 horas no Mac:
 
 ```bash
-swiftc App/SpeechSegmenter.swift App/TranscriptLine.swift Tests/main.swift -o /tmp/testes && /tmp/testes
+swiftc App/SpeechSegmenter.swift App/SpeedMeter.swift App/TranscriptLine.swift Tests/main.swift -o /tmp/testes && /tmp/testes
 ```
 
 A cada push, o GitHub Actions roda esse teste, compila o app e guarda um IPA sem assinatura.

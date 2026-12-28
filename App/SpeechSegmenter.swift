@@ -10,6 +10,7 @@ struct SpeechSegmenter {
 
     static let sampleRate = 16_000
     static let frameSize = 1_600 // 100 ms
+    static let frameDuration = Double(frameSize) / Double(sampleRate)
 
     /// Quanto a voz precisa estar acima do ruído de fundo, em dB.
     var marginDB: Float = 9
@@ -22,6 +23,8 @@ struct SpeechSegmenter {
     /// Limite do Whisper é 30 s por janela; cortamos antes.
     var maximumFrames = 250
     private let preRollFrames = 4
+    /// Fala longa é cortada no ponto mais baixo destes últimos quadros.
+    private let splitFrames = 40
 
     private(set) var isSpeaking = false
     private(set) var current: [Float] = []
@@ -96,7 +99,7 @@ struct SpeechSegmenter {
     /// Fala longa sem pausa: corta no ponto mais baixo dos últimos 4 s
     /// e continua a partir dali, sem perder áudio.
     private mutating func splitAtQuietestPoint(into events: inout [Event]) {
-        let start = levels.count - 40
+        let start = levels.count - splitFrames
         let cut = (start..<levels.count).min { levels[$0] < levels[$1] } ?? levels.count - 1
         let sampleCut = cut * Self.frameSize
         events.append(.finished(Array(current[..<sampleCut])))
@@ -126,6 +129,11 @@ struct SpeechSegmenter {
         let updated = level < previous ? max(level, -80) : min(previous + (isSpeaking ? 0.04 : 0.1), level)
         noiseFloor = updated
         return updated
+    }
+
+    /// Tão longa que pode ter sido cortada no meio, sem pausa no fim.
+    func mayBeSplit(_ samples: [Float]) -> Bool {
+        samples.count >= (maximumFrames - splitFrames) * Self.frameSize
     }
 
     /// Quantas falas da fila cabem juntas em uma janela do Whisper.
