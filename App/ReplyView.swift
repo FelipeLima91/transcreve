@@ -6,11 +6,9 @@ struct ReplyView: View {
     @Environment(TranscriptionStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("vibrar") private var vibrates = true
     @FocusState private var isTyping: Bool
     @State private var text = ""
     @State private var player = VoicePlayer()
-    @State private var resumesListening = false
     @State private var speechFailed = false
     /// Quantas leituras chegaram ao fim; vibra a cada uma.
     @State private var finishedCount = 0
@@ -19,27 +17,21 @@ struct ReplyView: View {
     @State private var cleared: String?
 
     private var isBlank: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    private var canTurnOnMicrophone: Bool { store.phase == .ready && !player.isSpeaking }
 
     /// Deixa claro quem está usando o som: o microfone ou o alto-falante.
     private var status: ListeningStatus {
         if player.isSpeaking {
             return ListeningStatus(
                 tone: .speaking, symbol: "speaker.wave.3.fill", title: "iPhone falando",
-                detail: resumesListening ? "Depois volta a ouvir sozinho" : "Microfone desligado"
+                detail: store.needsMicrophonePermission ? "Microfone desligado" : "Depois volta a ouvir sozinho"
             )
         }
-        var status = store.status
-        if canTurnOnMicrophone { status.detail = "Toque no microfone para ligar" }
-        return status
+        return store.status
     }
 
     var body: some View {
         VStack(spacing: 0) {
             StatusHeader(status: status) {
-                if canTurnOnMicrophone {
-                    HeaderButton(symbol: "mic.fill", label: "Ligar microfone") { listen() }
-                }
                 HeaderButton(symbol: "xmark", label: "Fechar") { dismiss() }
             }
             if let heard { heardStrip(heard) }
@@ -49,14 +41,10 @@ struct ReplyView: View {
         .background(Brand.background.ignoresSafeArea())
         .onAppear {
             isTyping = true
-            listen()
+            store.unmute()
             #if DEBUG
             if let demo = TranscriptionStore.demo { showDemo(demo) }
             #endif
-        }
-        // Se o modelo ainda estava abrindo, liga assim que ficar pronto.
-        .onChange(of: store.phase) { old, new in
-            if old == .preparing, new == .ready { listen() }
         }
         .onDisappear { player.stop() }
         .sensoryFeedback(.success, trigger: finishedCount)
@@ -68,12 +56,7 @@ struct ReplyView: View {
         }
         .onChange(of: text) { justFinished = false }
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .background, player.isSpeaking else { return }
-            if resumesListening {
-                resumesListening = false
-                store.notice = "A escuta foi pausada quando você saiu do app."
-            }
-            player.stop()
+            if phase == .background { player.stop() }
         }
         .alert("Não foi possível falar o texto", isPresented: $speechFailed) {
             Button("OK", role: .cancel) {}
@@ -243,32 +226,21 @@ struct ReplyView: View {
 
     // MARK: Som
 
-    private func listen() {
-        Task { await store.start(vibrates: vibrates) }
-    }
-
     /// Desliga o microfone enquanto fala, para a voz do iPhone não virar
     /// transcrição, e fecha o teclado para o texto aparecer bem grande.
     private func speak() {
         isTyping = false
         justFinished = false
-        resumesListening = store.phase == .listening
-        store.pause()
+        store.suspend()
         do {
             try player.speak(text) { finished in
                 if finished { finishedCount += 1 }
-                resumeListening()
+                store.resume()
             }
         } catch {
             speechFailed = true
-            resumeListening()
+            store.resume()
         }
-    }
-
-    private func resumeListening() {
-        guard resumesListening else { return }
-        resumesListening = false
-        listen()
     }
 
     #if DEBUG

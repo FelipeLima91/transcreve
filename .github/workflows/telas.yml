@@ -49,9 +49,9 @@ jobs:
           }
           # Pula o tutorial do teclado, que cobriria as teclas.
           xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
-          foto aquecimento -tela pronto
+          foto aquecimento -tela desligado
           espera=3
-          for tela in baixando pronto esperando ouvindo pausado responder-vazio responder responder-fechado responder-marcado conversa ajustes; do
+          for tela in baixando ligando esperando desligado sem-permissao ouvindo pausado responder-vazio responder responder-fechado responder-marcado conversa ajustes; do
             foto "$tela" -tela "$tela"
           done
           # A leitura dura poucos segundos: fotografa em sequência e mostra a cor da faixa.
@@ -76,7 +76,7 @@ jobs:
           foto claro-ouvindo -tela ouvindo -altoContraste NO
           foto claro-pausado -tela pausado -altoContraste NO
           xcrun simctl ui "$id" content_size accessibility-large
-          foto letra-grande -tela pronto
+          foto letra-grande -tela desligado
           foto letra-grande-ouvindo -tela ouvindo
           rm telas/aquecimento.png
 

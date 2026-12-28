@@ -21,6 +21,9 @@ struct TranscriptView: View {
     var body: some View {
         VStack(spacing: 0) {
             StatusHeader(status: store.status) {
+                if isListening {
+                    HeaderButton(symbol: "pause.fill", label: "Pausar microfone") { store.mute() }
+                }
                 if !store.lines.isEmpty {
                     HeaderButton(symbol: "square.and.arrow.up", label: "Salvar, copiar ou apagar conversa") {
                         showsExport = true
@@ -38,6 +41,11 @@ struct TranscriptView: View {
         .sensoryFeedback(trigger: isListening) { _, isOn in isOn ? SensoryFeedback.success : SensoryFeedback.impact(weight: .medium) }
         .task(id: modelID) { await store.load(model) }
         .task {
+            await store.requestMicrophone()
+            await store.keepListening()
+        }
+        .onChange(of: vibrates, initial: true) { store.vibrates = vibrates }
+        .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 store.removeExpired()
@@ -45,10 +53,8 @@ struct TranscriptView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { store.removeExpired() }
-            if phase == .background, isListening {
-                store.pause()
-                store.notice = "A escuta foi pausada quando você saiu do app."
-            }
+            // Volta a ouvir sozinho quando a pessoa retorna ao app.
+            if phase == .background { store.pause() }
         }
         .sheet(isPresented: $showsSettings) {
             SettingsView(
@@ -136,11 +142,25 @@ struct TranscriptView: View {
                     isLit: true
                 )
             } else {
-                MessageView(
-                    title: "Pronto para ouvir",
-                    detail: "Toque em Ouvir. O topo da tela fica rosa enquanto o microfone está ligado."
-                )
+                offMessage
             }
+        }
+    }
+
+    @ViewBuilder
+    private var offMessage: some View {
+        if store.needsMicrophonePermission {
+            MessageView(
+                title: "Falta liberar o microfone",
+                detail: "Sem ele o app não consegue mostrar o que as pessoas falam."
+            )
+        } else if store.isMuted {
+            MessageView(
+                title: "Microfone desligado",
+                detail: "Toque em Ligar. O topo da tela fica rosa enquanto o iPhone está ouvindo."
+            )
+        } else {
+            MessageView(title: "Ligando o microfone", detail: "Já vai começar a ouvir.")
         }
     }
 
@@ -201,19 +221,17 @@ struct TranscriptView: View {
 
     private var bottomBar: some View {
         HStack(spacing: 12) {
-            Button {
-                if isListening {
-                    store.pause()
-                } else {
+            // O microfone liga sozinho. Este botão só aparece se a pessoa pausou.
+            if store.isMuted, store.phase == .ready {
+                Button {
                     followsText = true
-                    Task { await store.start(vibrates: vibrates) }
+                    store.unmute()
+                } label: {
+                    Label("Ligar", systemImage: "mic.fill")
                 }
-            } label: {
-                Label(isListening ? "Pausar" : "Ouvir", systemImage: isListening ? "pause.fill" : "mic.fill")
+                .buttonStyle(.brand(.sound))
+                .accessibilityLabel("Ligar microfone")
             }
-            // Rosa cheio chama para ligar; ligado, quem fica rosa é o topo.
-            .buttonStyle(.brand(isListening ? .quiet : .sound))
-            .disabled(!isListening && store.phase != .ready)
 
             Button { showsReply = true } label: {
                 Label("Escrever", systemImage: "keyboard")

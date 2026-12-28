@@ -37,6 +37,8 @@ O áudio não é gravado nem enviado. O texto da conversa fica salvo só no iPho
 
 ## Telas
 
+O app abre já ouvindo. Ao sair, o microfone desliga; ao voltar, ou depois de uma ligação, ele liga sozinho. O botão de pausa no topo é opcional.
+
 Rosa é som, azul é texto e lilás é o som virando texto. A faixa do topo fica toda rosa com o microfone ligado, azul quando o iPhone fala e neutra com o microfone desligado. O estado também aparece escrito e com símbolo.
 
 O workflow **Fotografar telas** abre o app no simulador e guarda uma foto de cada tela.

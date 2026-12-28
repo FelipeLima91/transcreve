@@ -22,10 +22,22 @@ extension TranscriptionStore {
                 title: "Não está ouvindo", detail: "O modelo de voz não abriu"
             )
         case .ready:
-            ListeningStatus(
-                tone: .off, symbol: "mic.slash.fill", title: "Microfone desligado",
-                detail: isWriting ? "Terminando de escrever…" : "Toque em Ouvir para ligar"
-            )
+            if needsMicrophonePermission {
+                ListeningStatus(
+                    tone: .off, symbol: "mic.slash.fill",
+                    title: "Não está ouvindo", detail: "Falta liberar o microfone"
+                )
+            } else if isMuted {
+                ListeningStatus(
+                    tone: .off, symbol: "mic.slash.fill", title: "Microfone desligado",
+                    detail: isWriting ? "Terminando de escrever…" : "Toque em Ligar para ouvir"
+                )
+            } else {
+                ListeningStatus(
+                    tone: .off, symbol: "hourglass",
+                    title: "Não está ouvindo", detail: "Ligando o microfone…"
+                )
+            }
         case .listening:
             ListeningStatus(tone: .listening, symbol: "mic.fill", title: "Ouvindo", detail: listeningDetail)
         }

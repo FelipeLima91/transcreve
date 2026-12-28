@@ -28,7 +28,7 @@ struct SettingsView: View {
                 Section {
                     Toggle("Vibrar quando alguém falar", isOn: $vibrates)
                 } footer: {
-                    Text("Vibra quando a fala recomeça após 5 segundos de silêncio. Vale a partir da próxima vez que tocar em Ouvir.")
+                    Text("Vibra quando a fala recomeça após 5 segundos de silêncio.")
                 }
                 .listRowBackground(Brand.surface)
                 Section {

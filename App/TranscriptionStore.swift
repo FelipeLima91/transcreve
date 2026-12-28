@@ -26,7 +26,14 @@ final class TranscriptionStore {
     /// Aviso visível quando a escuta para sem a pessoa pedir.
     var notice: String?
     private(set) var needsMicrophonePermission = false
+    /// A pessoa pausou de propósito. Fora isso, o app ouve sempre.
+    private(set) var isMuted = false
+    /// Vibra quando alguém volta a falar.
+    @ObservationIgnored var vibrates = true
 
+    /// O iPhone está lendo um texto em voz alta, então o microfone espera.
+    @ObservationIgnored private var isSuspended = false
+    @ObservationIgnored private var startFailed = false
     @ObservationIgnored private var engine: SpeechEngine?
     @ObservationIgnored private var loadedModel: SpeechModel?
     @ObservationIgnored private let microphone = MicrophoneCapture()
@@ -52,7 +59,7 @@ final class TranscriptionStore {
             MainActor.assumeIsolated {
                 guard let self, self.phase == .listening else { return }
                 self.pause()
-                self.notice = "A escuta parou porque outro app usou o microfone. Toque em Ouvir para continuar."
+                self.notice = "Outro app usou o microfone. A escuta volta sozinha quando ele for liberado."
                 UINotificationFeedbackGenerator().notificationOccurred(.warning)
             }
         }
@@ -104,33 +111,74 @@ final class TranscriptionStore {
 
     // MARK: Escuta
 
-    func start(vibrates: Bool) async {
-        guard phase == .ready, engine != nil else { return }
-        guard await AVAudioApplication.requestRecordPermission() else {
-            needsMicrophonePermission = true
-            notice = "O app precisa do microfone. Libere em Ajustes > Transcreve > Microfone."
-            return
+    /// Mantém o microfone ligado enquanto o app está aberto: ao abrir, ao
+    /// voltar para o app e depois de uma ligação, sem precisar de toque.
+    func keepListening() async {
+        while !Task.isCancelled {
+            startIfPossible()
+            try? await Task.sleep(for: .seconds(1))
         }
-        guard phase == .ready else { return }
-        needsMicrophonePermission = false
-        notice = nil
+    }
+
+    /// Pede o microfone logo na abertura, para já ouvir quando o modelo ficar pronto.
+    func requestMicrophone() async {
+        #if DEBUG
+        if Self.demo != nil { return }
+        #endif
+        let isAllowed = await AVAudioApplication.requestRecordPermission()
+        guard !isAllowed else { return }
+        needsMicrophonePermission = true
+        notice = "O app precisa do microfone. Libere em Ajustes > Transcreve > Microfone."
+    }
+
+    func mute() {
+        isMuted = true
+        pause()
+    }
+
+    func unmute() {
+        isMuted = false
+        startIfPossible()
+    }
+
+    /// Desliga o microfone durante a leitura em voz alta.
+    func suspend() {
+        isSuspended = true
+        pause()
+    }
+
+    func resume() {
+        isSuspended = false
+        startIfPossible()
+    }
+
+    private func startIfPossible() {
+        guard phase == .ready, engine != nil, !isMuted, !isSuspended,
+              UIApplication.shared.applicationState == .active,
+              AVAudioApplication.shared.recordPermission == .granted
+        else { return }
 
         do {
             segmenter = SpeechSegmenter()
             _ = microphone.drain()
             try microphone.start()
         } catch {
-            notice = error.localizedDescription
+            // Tenta de novo sozinho; avisa só na primeira falha.
+            if !startFailed { notice = "O microfone está ocupado. A escuta começa sozinha quando ele for liberado." }
+            startFailed = true
             return
         }
 
+        startFailed = false
+        needsMicrophonePermission = false
+        notice = nil
         quietSince = Date()
         phase = .listening
         UIApplication.shared.isIdleTimerDisabled = true
         lastPartialCount = 0
         listenTask = Task { [weak self] in
             while !Task.isCancelled {
-                self?.collectAudio(vibrates: vibrates)
+                self?.collectAudio()
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
@@ -165,7 +213,7 @@ final class TranscriptionStore {
         save()
     }
 
-    private func collectAudio(vibrates: Bool) {
+    private func collectAudio() {
         let samples = microphone.drain()
         updateLevel(samples)
         handle(segmenter.push(samples), vibrates: vibrates)
@@ -280,8 +328,13 @@ final class TranscriptionStore {
         switch name {
         case "baixando":
             phase = .downloading(0.42)
-        case "pronto":
+        case "ligando":
             break
+        case "desligado":
+            isMuted = true
+        case "sem-permissao":
+            needsMicrophonePermission = true
+            notice = "O app precisa do microfone. Libere em Ajustes > Transcreve > Microfone."
         case "esperando":
             phase = .listening
             level = 0.15
@@ -289,7 +342,7 @@ final class TranscriptionStore {
             lines = ["Oi, tudo bem com você?", "A consulta ficou marcada para quinta às duas.", "Fica na rua Aurora."]
                 .enumerated()
                 .map { TranscriptLine(text: $1, isUncertain: $0 == 2) }
-            if name == "pausado" { notice = "A escuta foi pausada quando você saiu do app." }
+            isMuted = name == "pausado"
             guard name == "ouvindo" || name.hasPrefix("responder") else { break }
             phase = .listening
             level = 0.9
