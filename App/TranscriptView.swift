@@ -10,6 +10,7 @@ struct TranscriptView: View {
     @AppStorage("tamanhoLetra") private var fontSize = 32.0
     @AppStorage("altoContraste") private var highContrast = true
     @AppStorage("vibrar") private var vibrates = true
+    @AppStorage("ignorarBarulho") private var ignoresNoise = true
     /// Parte da tela dividida que fica com a transcrição.
     @AppStorage("divisao") private var topShare = 0.5
 
@@ -84,6 +85,7 @@ struct TranscriptView: View {
                 .ignoresSafeArea()
         }
         .animation(.easeInOut(duration: 0.3), value: store.load)
+        .animation(.easeInOut(duration: 0.3), value: store.notice)
         .preferredColorScheme(highContrast ? .dark : nil)
         // Confirma pelo tato que o microfone ligou ou desligou.
         .sensoryFeedback(trigger: isListening) { _, isOn in isOn ? SensoryFeedback.success : SensoryFeedback.impact(weight: .medium) }
@@ -92,6 +94,7 @@ struct TranscriptView: View {
             await store.requestMicrophone()
             await store.keepListening()
         }
+        .onChange(of: ignoresNoise, initial: true) { store.ignoresNoise = ignoresNoise }
         .onChange(of: vibrates, initial: true) { store.vibrates = vibrates }
         .task {
             while !Task.isCancelled {
@@ -107,13 +110,14 @@ struct TranscriptView: View {
         .sheet(isPresented: $showsSettings) {
             SettingsView(
                 modelID: $modelID, fontSize: $fontSize,
-                highContrast: $highContrast, vibrates: $vibrates
+                highContrast: $highContrast, vibrates: $vibrates, ignoresNoise: $ignoresNoise
             )
         }
         .sheet(isPresented: $showsExport) { ExportView() }
         #if DEBUG
         .onAppear {
-            showsSettings = ["ajustes", "velocidade"].contains(TranscriptionStore.demo)
+            showsSettings = ["ajustes", "velocidade", "palavras", "correcoes", "privacidade", "licencas"]
+                .contains(TranscriptionStore.demo)
             showsExport = TranscriptionStore.demo == "conversa"
             isWriting = TranscriptionStore.demo?.hasPrefix("responder") == true
         }
@@ -121,32 +125,36 @@ struct TranscriptView: View {
     }
 
     private func noticeCard(_ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top) {
-                Label(text, systemImage: "exclamationmark.triangle.fill")
-                    .font(.body.weight(.semibold))
-                Spacer(minLength: 4)
-                Button { store.notice = nil } label: {
-                    Image(systemName: "xmark")
-                        .font(.body.bold())
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.title2)
+                .foregroundStyle(Brand.warning)
+                .frame(minWidth: 30)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 10) {
+                Text(text).font(.body)
+                if store.needsMicrophonePermission, let url = URL(string: UIApplication.openSettingsURLString) {
+                    Button("Abrir Ajustes") { openURL(url) }
+                        .font(.body.weight(.semibold))
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
+                        .tint(Brand.text)
                 }
-                .buttonStyle(.plain)
-                .padding(-10)
-                .accessibilityLabel("Fechar aviso")
             }
-            if store.needsMicrophonePermission, let url = URL(string: UIApplication.openSettingsURLString) {
-                Button("Abrir Ajustes") { openURL(url) }
-                    .buttonStyle(.bordered)
-                    .tint(.black)
+            .padding(.vertical, 2)
+            Spacer(minLength: 0)
+            Button { store.notice = nil } label: {
+                Image(systemName: "xmark")
+                    .font(.footnote.bold())
+                    .foregroundStyle(Brand.secondaryText)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .padding(-10)
+            .accessibilityLabel("Fechar aviso")
         }
-        .foregroundStyle(.black)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(Color(red: 1, green: 0.84, blue: 0.25), in: RoundedRectangle(cornerRadius: 20))
-        .padding([.horizontal, .top])
+        .bannerStyle()
     }
 
     // MARK: Meio

@@ -42,9 +42,22 @@ final class TranscriptionStore {
     /// Vibra quando alguém volta a falar.
     @ObservationIgnored var vibrates = true
 
+    /// Descarta trechos que são só barulho.
+    @ObservationIgnored var ignoresNoise = true
+    /// Palavras e correções da pessoa. Valem para as próximas falas.
+    var vocabulary = Vocabulary() {
+        didSet {
+            guard vocabulary != oldValue else { return }
+            live.words = vocabulary.words
+            if let data = try? JSONEncoder().encode(vocabulary) {
+                UserDefaults.standard.set(data, forKey: Self.vocabularyKey)
+            }
+        }
+    }
+
     /// Uma fala que espera o texto final. As datas servem só para medir.
     private struct PendingUtterance {
-        let samples: [Float]
+        var samples: [Float]
         /// Começo da voz, se nenhuma palavra dela apareceu ainda.
         var voiceStart: Date?
         var voiceEnd: Date?
@@ -82,10 +95,15 @@ final class TranscriptionStore {
         #endif
         lines = Self.readSavedLines()
         removeExpired()
+        if let data = UserDefaults.standard.data(forKey: Self.vocabularyKey),
+           let saved = try? JSONDecoder().decode(Vocabulary.self, from: data) {
+            vocabulary = saved
+        }
+        live.words = vocabulary.words
         microphone.onBuffer = live.receiver
         live.onText = { [weak self] text in
             guard let self, self.phase == .listening else { return }
-            self.showPartial(text)
+            self.showPartial(self.vocabulary.corrected(text))
         }
         microphone.onInterruption = { [weak self] in
             MainActor.assumeIsolated {
@@ -371,9 +389,15 @@ final class TranscriptionStore {
     /// Se as falas acumularam, junta várias numa vez só para alcançar a conversa.
     private func transcribeNext() async {
         let count = SpeechSegmenter.batchCount(of: queue.map(\.samples.count))
-        let batch = Array(queue.prefix(count))
+        var batch = Array(queue.prefix(count))
         queue.removeFirst(count)
         workingSince = batch.lazy.compactMap(\.voiceEnd).first
+        if ignoresNoise {
+            // Se o iPhone já entendeu palavras no trecho, ele nunca é descartado.
+            for index in batch.indices where drafts.indices.contains(index) && drafts[index].isEmpty {
+                if await NoiseGate.isNoise(batch[index].samples) { batch[index].samples = [] }
+            }
+        }
         await transcribeFinal(batch)
         workingSince = nil
     }
@@ -387,7 +411,7 @@ final class TranscriptionStore {
         if !samples.isEmpty, let engine {
             do {
                 // Com fila, não gasta tempo tentando de novo um trecho difícil.
-                output = try await engine.transcribe(samples, retries: queue.isEmpty)
+                output = try await engine.transcribe(samples, retries: queue.isEmpty, hint: vocabulary.hint)
             } catch {
                 hasFailed = true
             }
@@ -397,7 +421,7 @@ final class TranscriptionStore {
         drafts.removeFirst(min(batch.count, drafts.count))
         isWriting = !queue.isEmpty
         if let output, !output.text.isEmpty {
-            lines.append(TranscriptLine(text: output.text, isUncertain: output.isUncertain))
+            lines.append(TranscriptLine(text: vocabulary.corrected(output.text), isUncertain: output.isUncertain))
             if round == measuring { record(batch, started: started) }
         } else if !draft.isEmpty {
             // Nunca some com algo que a pessoa já leu na tela.
@@ -435,13 +459,16 @@ final class TranscriptionStore {
         let samples = segmenter.current
         let current = utterance
         lastPartialCount = samples.count
-        guard let output = try? await engine.transcribe(samples, retries: false) else { return }
-        guard !output.text.isEmpty else { return }
+        if ignoresNoise, await NoiseGate.isNoise(samples) { return }
+        guard let output = try? await engine.transcribe(samples, retries: false, hint: vocabulary.hint),
+              !output.text.isEmpty
+        else { return }
+        let text = vocabulary.corrected(output.text)
         if utterance == current {
-            showPartial(output.text)
+            showPartial(text)
         } else if utterance == current + 1, !drafts.isEmpty {
             // A fala terminou nesse meio tempo: vira o rascunho dela.
-            drafts[drafts.count - 1] = output.text
+            drafts[drafts.count - 1] = text
             if let last = queue.indices.last, let start = queue[last].voiceStart {
                 speed.firstWords.add(Date().timeIntervalSince(start))
                 queue[last].voiceStart = nil
@@ -450,6 +477,8 @@ final class TranscriptionStore {
     }
 
     // MARK: Conversa salva só neste iPhone
+
+    private static let vocabularyKey = "vocabulario"
 
     private static var fileURL: URL {
         URL.documentsDirectory.appending(path: "conversa.json")
@@ -479,7 +508,10 @@ final class TranscriptionStore {
             speed.finalText.add(final)
             speed.model.add(model)
         }
+        for word in ["Aurora", "UBS Vila Nova", "Dra. Helena"] { vocabulary.addWord(word) }
+        vocabulary.addCorrection(wrong: "Elena", right: "Helena")
         if name == "quente" { load = .hot }
+        if name == "muito-quente" { load = .veryHot }
         if name == "atrasado" { load = .behind }
         switch name {
         case "baixando":
@@ -504,7 +536,7 @@ final class TranscriptionStore {
                 .map { TranscriptLine(text: $1, isUncertain: $0 == 2) }
             isInstant = true
             isMuted = name == "pausado"
-            guard ["ouvindo", "quente", "atrasado"].contains(name) || name.hasPrefix("responder") else { break }
+            guard ["ouvindo", "quente", "muito-quente", "atrasado"].contains(name) || name.hasPrefix("responder") else { break }
             phase = .listening
             level = 0.9
             isHearingVoice = true

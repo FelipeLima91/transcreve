@@ -21,6 +21,12 @@ Com conta Apple gratuita o app expira em 7 dias. Repita o passo 5; a conversa e 
 
 Na primeira abertura o app baixa o modelo de voz. Use Wi-Fi. Depois disso funciona sem internet.
 
+## Ajustar ao seu dia a dia
+
+- **Minhas palavras:** nomes, lugares e siglas que o app deve acertar.
+- **Correções automáticas:** "quando escrever X, troque por Y", só para palavras inteiras.
+- **Ignorar barulho:** não escreve sons que claramente não são voz. Vozes da TV ainda aparecem.
+
 ## Modelos
 
 | iPhone | Modelo inicial |
@@ -33,6 +39,8 @@ A troca é feita nos Ajustes do app.
 
 ## Privacidade
 
+O texto completo está em [App/Privacidade.txt](App/Privacidade.txt) e em **Ajustes > Privacidade**.
+
 O áudio não é gravado nem enviado. O reconhecimento do iPhone, que mostra as palavras na hora, é usado só no modo que roda no aparelho. O texto da conversa fica salvo só no iPhone por até 48 horas, ou até você apagar. Se o app estiver fechado quando o prazo vencer, o texto é apagado na próxima abertura. A internet é usada apenas para baixar o modelo.
 
 ## Telas
@@ -41,7 +49,7 @@ O app abre já ouvindo. Ao sair, o microfone desliga; ao voltar, ou depois de um
 
 Rosa é som, azul é texto e lilás é o som virando texto. A luz do topo fica rosa com o microfone ligado, azul quando o iPhone fala e apagada com o microfone desligado. As bolinhas acendem com o volume da voz. O estado também aparece escrito.
 
-Se o iPhone esquentar ou não acompanhar a conversa, um aviso amarelo aparece abaixo do topo e some sozinho. Em **Ajustes > Velocidade** dá para ver quanto o texto demora em cada modelo.
+Se o iPhone esquentar ou não acompanhar a conversa, um aviso aparece abaixo do topo e some sozinho. Em **Ajustes > Velocidade** dá para ver quanto o texto demora em cada modelo.
 
 O workflow **Fotografar telas** abre o app no simulador e guarda uma foto de cada tela.
 
@@ -60,6 +68,9 @@ O workflow **Fotografar telas** abre o app no simulador e guarda uma foto de cad
 | `StatusGlow.swift` | Luz e bolinhas que mostram se ele ouve ou fala |
 | `SpeedMeter.swift` | Mede a demora do texto e decide quando avisar |
 | `LoadBadge.swift` | Aviso de iPhone quente ou sobrecarregado |
+| `NoiseGate.swift` | Descarta trechos que são só barulho |
+| `Vocabulary.swift` | Palavras e correções da pessoa |
+| `VocabularyViews.swift` | Telas de palavras, correções e textos longos |
 | `Brand.swift` | Cores, botões e símbolo do app |
 | `ExportView.swift` | Copiar, salvar ou enviar falas |
 | `ReplyView.swift` | Resposta em letra grande e em voz alta |
@@ -68,7 +79,7 @@ O workflow **Fotografar telas** abre o app no simulador e guarda uma foto de cad
 Para testar a separação de falas e o prazo de 48 horas no Mac:
 
 ```bash
-swiftc App/SpeechSegmenter.swift App/SpeedMeter.swift App/TranscriptLine.swift Tests/main.swift -o /tmp/testes && /tmp/testes
+swiftc App/SpeechSegmenter.swift App/SpeedMeter.swift App/TranscriptLine.swift App/Vocabulary.swift Tests/main.swift -o /tmp/testes && /tmp/testes
 ```
 
 A cada push, o GitHub Actions roda esse teste, compila o app e guarda um IPA sem assinatura.

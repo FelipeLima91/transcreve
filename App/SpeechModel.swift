@@ -71,7 +71,19 @@ final class SpeechEngine: @unchecked Sendable {
         return SpeechEngine(whisper: whisper)
     }
 
-    func transcribe(_ samples: [Float], retries: Bool) async throws -> Output {
+    /// `hint` são palavras que o modelo deve acertar.
+    func transcribe(_ samples: [Float], retries: Bool, hint: String?) async throws -> Output {
+        if let hint, let tokens = whisper.tokenizer?.encode(text: " " + hint) {
+            let output = try await transcribe(samples, retries: retries, prompt: tokens)
+            // Com a dica o modelo às vezes se cala ou só repete a lista.
+            if !output.text.isEmpty, !output.text.localizedCaseInsensitiveContains(String(hint.dropLast())) {
+                return output
+            }
+        }
+        return try await transcribe(samples, retries: retries, prompt: nil)
+    }
+
+    private func transcribe(_ samples: [Float], retries: Bool, prompt: [Int]?) async throws -> Output {
         let options = DecodingOptions(
             task: .transcribe,
             language: "pt",
@@ -79,7 +91,8 @@ final class SpeechEngine: @unchecked Sendable {
             usePrefillPrompt: true,
             detectLanguage: false,
             skipSpecialTokens: true,
-            withoutTimestamps: true
+            withoutTimestamps: true,
+            promptTokens: prompt
         )
         let results: [TranscriptionResult] = try await whisper.transcribe(audioArray: samples, decodeOptions: options)
         let segments = results.flatMap(\.segments)

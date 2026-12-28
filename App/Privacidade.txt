@@ -1,0 +1,29 @@
+O Transcreve mostra em texto o que as pessoas falam. O desenvolvedor não recebe o áudio, o texto nem nenhum dado sobre você ou sobre o uso do app.
+
+# Áudio
+
+O microfone fica ligado enquanto o app está aberto e ouvindo. O áudio vira texto no próprio iPhone, não é gravado e não é enviado. O reconhecimento de fala do iPhone é usado só no modo que roda no aparelho.
+
+# Texto da conversa
+
+Fica salvo só neste iPhone por até 48 horas, ou até você apagar. Se o app estiver fechado quando o prazo vencer, o texto é apagado na próxima abertura. O texto só sai do app quando você copia, salva ou envia.
+
+# Palavras e correções
+
+As palavras e as correções que você cadastra ficam guardadas pelo app no iPhone, até você apagar. Elas podem fazer parte do backup do seu iPhone.
+
+# Internet
+
+O app baixa o modelo de voz do serviço Hugging Face. Como em qualquer download, esse serviço recebe o endereço de internet do seu aparelho. Nenhuma fala é enviada. Depois do download, o app funciona sem internet.
+
+# O que o app não faz
+
+Não tem cadastro, anúncios nem rastreamento.
+
+# Quem está por perto
+
+O app transcreve a fala de outras pessoas. Avise quem estiver conversando com você, principalmente antes de salvar ou enviar o texto.
+
+# Contato
+
+Use o link de suporte na página do app na App Store.

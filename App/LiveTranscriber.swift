@@ -8,6 +8,8 @@ import Speech
 final class LiveTranscriber {
     /// Texto da fala atual, cada vez que muda.
     var onText: (@MainActor (String) -> Void)?
+    /// Nomes e siglas que a pessoa cadastrou.
+    var words: [String] = []
     /// Se for falso com o microfone ligado, a prévia é feita pelo Whisper.
     private(set) var isRunning = false
 
@@ -74,6 +76,7 @@ final class LiveTranscriber {
         request.shouldReportPartialResults = true
         request.addsPunctuation = true
         request.taskHint = .dictation
+        request.contextualStrings = words
         sessionText = ""
         startedAt = Date()
         input.replace(with: request)

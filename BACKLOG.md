@@ -1,16 +1,17 @@
 # Backlog
 
-Ideias para o app. Nada aqui foi feito ainda.
+Ideias para o app. Os itens marcados já estão no código.
 
 ## Esforço baixo
 
-- [ ] **Teste de qualidade no iPhone:** comparar os modelos com o aparelho perto e longe de quem fala, com e sem barulho, e anotar as palavras erradas.
-- [ ] **Minhas palavras:** lista nos Ajustes com nomes, lugares e siglas, usada como dica para o modelo. Conferir se a dica não piora as outras falas.
-- [ ] **Correções automáticas:** cadastrar "quando escrever X, troque por Y" para erros que se repetem. Trocar só palavras inteiras.
+- [ ] **Teste de qualidade no iPhone:** usar **Ajustes > Velocidade** e comparar os modelos com o aparelho perto e longe de quem fala, com e sem barulho, e anotar as palavras erradas.
+- [x] **Minhas palavras:** lista nos Ajustes com nomes, lugares e siglas, usada como dica para o modelo. Falta conferir no iPhone se a dica não piora as outras falas.
+- [x] **Correções automáticas:** cadastrar "quando escrever X, troque por Y" para erros que se repetem. Trocar só palavras inteiras.
 
 ## Esforço médio
 
-- [ ] **Separar voz de barulho:** hoje o app detecta fala só pelo volume (`SpeechSegmenter.swift`), então TV, rua e restaurante podem virar texto errado. Usar um detector de voz que rode no iPhone e comparar com o atual no teste de qualidade. Não pode perder respostas curtas, como "sim" e "não". Fazer antes de vender.
+- [x] **Separar voz de barulho:** o classificador de sons do iPhone descarta trechos que são só barulho (`NoiseGate.swift`). Trechos de menos de 1 segundo nunca são descartados. Falta conferir em rua e restaurante.
+- [ ] **Voz da TV:** ainda vira texto, porque também é voz. Avaliar depois do teste de qualidade.
 
 ## Esforço alto
 
@@ -19,9 +20,10 @@ Ideias para o app. Nada aqui foi feito ainda.
 
 ## Antes de publicar ou vender
 
-- [ ] **Tela de Licenças nos Ajustes:** incluir os textos de licença do Whisper (MIT, OpenAI), do WhisperKit (MIT, Argmax) e do swift-transformers (Apache 2.0, Hugging Face).
-- [ ] **Política de privacidade:** criar a página exigida pela App Store.
+- [x] **Tela de Licenças nos Ajustes:** incluir os textos de licença do Whisper (MIT, OpenAI), do WhisperKit (MIT, Argmax) e do swift-transformers (Apache 2.0, Hugging Face).
+- [x] **Texto da política de privacidade:** em `App/Privacidade.txt` e nos Ajustes.
+- [ ] **Página da política de privacidade:** publicar o texto num site, com um contato. A App Store pede o endereço.
 - [ ] **Nome:** conferir se "Transcreve" está livre na App Store e no INPI.
 - [ ] **Conta Apple Developer:** necessária para publicar na App Store.
-- [ ] **Manifesto de privacidade:** criar o `PrivacyInfo.xcprivacy` exigido pela Apple, declarando o uso do `UserDefaults`, e conferir se as bibliotecas usadas têm o delas.
+- [x] **Manifesto de privacidade:** `App/PrivacyInfo.xcprivacy`, exigido pela Apple. A confirmação final vem no primeiro envio à App Store.
 - [ ] **Compra dentro do app:** pagamento único com 7 dias grátis e botão de restaurar compra. Preço sugerido: R$ 49,90, a confirmar.

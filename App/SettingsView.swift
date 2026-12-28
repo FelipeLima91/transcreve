@@ -1,15 +1,20 @@
 import SwiftUI
 
 struct SettingsView: View {
+    /// O nome é o mesmo da tela de exemplo usada nas fotos.
+    private enum Page: String, Hashable { case palavras, correcoes, privacidade, licencas }
+
     @Environment(TranscriptionStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Binding var modelID: String
     @Binding var fontSize: Double
     @Binding var highContrast: Bool
     @Binding var vibrates: Bool
+    @Binding var ignoresNoise: Bool
+    @State private var path: [Page] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollViewReader { proxy in
                 Form {
                     Section("Texto") {
@@ -34,6 +39,25 @@ struct SettingsView: View {
                     }
                     .listRowBackground(Brand.surface)
                     Section {
+                        Toggle("Ignorar barulho", isOn: $ignoresNoise)
+                    } footer: {
+                        Text("Não escreve sons que claramente não são voz. Vozes da TV ainda aparecem. Desligue se alguma fala sumir.")
+                    }
+                    .listRowBackground(Brand.surface)
+                    Section {
+                        NavigationLink(value: Page.palavras) {
+                            LabeledContent("Minhas palavras", value: store.vocabulary.words.count.formatted())
+                        }
+                        NavigationLink(value: Page.correcoes) {
+                            LabeledContent("Correções automáticas", value: store.vocabulary.corrections.count.formatted())
+                        }
+                    } header: {
+                        Text("Vocabulário")
+                    } footer: {
+                        Text("Para nomes e palavras que o app costuma errar.")
+                    }
+                    .listRowBackground(Brand.surface)
+                    Section {
                         LabeledContent("Texto ao vivo", value: store.isInstant ? "Imediato" : "Mais lento")
                     } footer: {
                         Text(store.isInstant
@@ -54,6 +78,11 @@ struct SettingsView: View {
                     }
                     .listRowBackground(Brand.surface)
                     speedSection
+                    Section("Sobre") {
+                        NavigationLink("Privacidade", value: Page.privacidade)
+                        NavigationLink("Licenças", value: Page.licencas)
+                    }
+                    .listRowBackground(Brand.surface)
                 }
                 #if DEBUG
                 .task {
@@ -64,10 +93,20 @@ struct SettingsView: View {
                 #endif
             }
             .tint(Brand.sound)
-            .scrollContentBackground(.hidden)
-            .background(Brand.background)
-            .navigationTitle("Ajustes")
-            .navigationBarTitleDisplayMode(.inline)
+            .settingsPage("Ajustes")
+            .navigationDestination(for: Page.self) { page in
+                switch page {
+                case .palavras: WordsView()
+                case .correcoes: CorrectionsView()
+                case .privacidade: DocumentView(title: "Privacidade", file: "Privacidade")
+                case .licencas: DocumentView(title: "Licenças", file: "Licencas")
+                }
+            }
+            #if DEBUG
+            .onAppear {
+                if path.isEmpty, let page = TranscriptionStore.demo.flatMap(Page.init) { path = [page] }
+            }
+            #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Pronto") { dismiss() }

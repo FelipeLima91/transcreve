@@ -13,6 +13,10 @@ enum Brand {
     static let sound = color(light: 0xD6125F, dark: 0xD6125F)
     static let text = color(light: 0x1D5FE8, dark: 0x1D5FE8)
 
+    /// Símbolos de aviso: laranja e vermelho do iOS, nas versões de alto contraste.
+    static let warning = color(light: 0xC93400, dark: 0xFF9F0A)
+    static let critical = color(light: 0xD70015, dark: 0xFF6961)
+
     /// Texto que ainda está sendo escrito.
     static let mix = color(light: 0x8A1FA8, dark: 0xF3B8FF)
 

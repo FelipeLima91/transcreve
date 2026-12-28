@@ -17,8 +17,22 @@ jobs:
       - name: Testar a separação de falas e o prazo de 48 horas
         run: |
           set -euo pipefail
-          swiftc App/SpeechSegmenter.swift App/SpeedMeter.swift App/TranscriptLine.swift Tests/main.swift -o /tmp/segmenter-tests
+          swiftc App/SpeechSegmenter.swift App/SpeedMeter.swift App/TranscriptLine.swift App/Vocabulary.swift Tests/main.swift -o /tmp/segmenter-tests
           /tmp/segmenter-tests
+
+      - name: Testar a separação entre voz e barulho
+        run: |
+          set -euo pipefail
+          swiftc App/SpeechSegmenter.swift App/NoiseGate.swift Tests/Ruido/main.swift -o /tmp/noise-tests
+          voz=$(say -v '?' | awk '/pt_BR/ {print $1; exit}')
+          echo "Voz: ${voz:-padrão}"
+          mkdir /tmp/falas
+          n=0
+          for frase in "Sim, claro." "Não, obrigado, hoje eu não posso." "A consulta ficou marcada para quinta às duas horas." "Você quer que eu vá junto?"; do
+            n=$((n + 1))
+            say ${voz:+-v "$voz"} -o "/tmp/falas/$n.wav" --data-format=LEF32@16000 "$frase"
+          done
+          /tmp/noise-tests /tmp/falas /System/Library/Sounds
 
       - name: Compilar sem assinatura e sem baixar pacotes
         run: |
