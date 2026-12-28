@@ -11,9 +11,7 @@ enum Brand {
 
     /// Fundos para texto branco: contraste acima de 4,5 em todos.
     static let sound = color(light: 0xD6125F, dark: 0xD6125F)
-    static let soundDeep = color(light: 0xB80F7A, dark: 0xB80F7A)
     static let text = color(light: 0x1D5FE8, dark: 0x1D5FE8)
-    static let textDeep = color(light: 0x3A4FE0, dark: 0x3A4FE0)
 
     /// Texto que ainda está sendo escrito.
     static let mix = color(light: 0x8A1FA8, dark: 0xF3B8FF)
@@ -76,8 +74,6 @@ extension ButtonStyle where Self == BrandButtonStyle {
 /// O ícone do app, desenhado. Aceso quando ouve, apagado quando não.
 struct LogoMark: View {
     var isLit = true
-    /// Volume do som, de 0 a 1. Move as barras da aspa rosa.
-    var level = 1.0
 
     private static let size = CGSize(width: 888, height: 752)
 
@@ -96,8 +92,7 @@ struct LogoMark: View {
 
             let marks = GraphicsContext.Shading.color(isLit ? .white : Color(white: 0.8))
             for (index, height) in [130.0, 270, 190, 120].enumerated() {
-                let tall = max(52, height * (0.35 + 0.65 * level))
-                let bar = CGRect(x: 104 + Double(index) * 84, y: 352 - tall / 2, width: 52, height: tall)
+                let bar = CGRect(x: 104 + Double(index) * 84, y: 352 - height / 2, width: 52, height: height)
                 context.fill(Path(roundedRect: bar, cornerRadius: 26), with: marks)
             }
             for (index, width) in [262.0, 176, 222].enumerated() {

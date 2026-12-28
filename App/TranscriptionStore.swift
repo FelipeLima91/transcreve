@@ -338,6 +338,10 @@ final class TranscriptionStore {
         case "esperando":
             phase = .listening
             level = 0.15
+        case "pensando":
+            phase = .listening
+            level = 0.7
+            isHearingVoice = true
         default:
             lines = ["Oi, tudo bem com você?", "A consulta ficou marcada para quinta às duas.", "Fica na rua Aurora."]
                 .enumerated()

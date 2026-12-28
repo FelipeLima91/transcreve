@@ -75,7 +75,13 @@ struct TranscriptView: View {
             .coordinateSpace(.named("divisão"))
             if !isWriting { bottomBar }
         }
-        .background(Brand.background.ignoresSafeArea())
+        .background {
+            Brand.background
+                .overlay(alignment: .top) {
+                    StatusGlow(tone: status.tone).frame(height: isLandscape ? 230 : 400)
+                }
+                .ignoresSafeArea()
+        }
         .preferredColorScheme(highContrast ? .dark : nil)
         // Confirma pelo tato que o microfone ligou ou desligou.
         .sensoryFeedback(trigger: isListening) { _, isOn in isOn ? SensoryFeedback.success : SensoryFeedback.impact(weight: .medium) }
@@ -214,7 +220,11 @@ struct TranscriptView: View {
                         )
                     }
                     if let pendingText {
-                        Text(pendingText)
+                        HStack(spacing: fontSize * 0.4) {
+                            // Somem assim que as primeiras palavras chegam.
+                            if store.partial.isEmpty { ThinkingDots(size: fontSize) }
+                            Text(pendingText)
+                        }
                             .font(.system(size: fontSize, weight: .medium))
                             .foregroundStyle(Brand.mix)
                             .marked(by: LinearGradient(
@@ -226,6 +236,13 @@ struct TranscriptView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
+            }
+            // O texto some aos poucos embaixo do topo, sem corte seco.
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 18)
+                    Color.black
+                }
             }
             // Arrastar para reler desliga a rolagem automática.
             .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in followsText = false })
@@ -255,8 +272,8 @@ struct TranscriptView: View {
     /// O que já dá para mostrar antes de a fala ficar pronta.
     private var pendingText: String? {
         if !store.partial.isEmpty { return store.partial + "…" }
-        if isListening, store.isHearingVoice { return "Ouvindo…" }
-        if store.isWriting { return "Escrevendo…" }
+        if isListening, store.isHearingVoice { return "Ouvindo" }
+        if store.isWriting { return "Escrevendo" }
         return nil
     }
 
@@ -359,7 +376,7 @@ private struct MessageView<Extra: View>: View {
         // Com letra grande ou iPhone deitado, tira o símbolo e depois rola.
         ViewThatFits(in: .vertical) {
             VStack(spacing: 28) {
-                LiveLogo(isLit: isLit).frame(width: 210)
+                LogoMark(isLit: isLit).frame(width: 210)
                 words
             }
             .padding(28)
@@ -382,15 +399,5 @@ private struct MessageView<Extra: View>: View {
 extension MessageView where Extra == EmptyView {
     init(title: String, detail: String, isLit: Bool = false) {
         self.init(title: title, detail: detail, isLit: isLit) { EmptyView() }
-    }
-}
-
-/// O símbolo aceso mexe com o volume real do microfone.
-private struct LiveLogo: View {
-    @Environment(TranscriptionStore.self) private var store
-    let isLit: Bool
-
-    var body: some View {
-        LogoMark(isLit: isLit, level: isLit ? store.level : 1)
     }
 }

@@ -51,14 +51,13 @@ extension TranscriptionStore {
     }
 }
 
-/// Faixa no topo de todas as telas de uso. Fica toda rosa quando o
-/// microfone está ligado, para dar para ver de longe.
+/// Topo da tela: diz em palavras o que o iPhone está fazendo. A cor e o
+/// movimento ficam por conta da `StatusGlow`, atrás dele.
 struct StatusHeader<Actions: View>: View {
     let status: ListeningStatus
     @ViewBuilder var actions: Actions
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isActive: Bool { status.tone != .off }
     private var isCompact: Bool { verticalSizeClass == .compact }
@@ -66,7 +65,12 @@ struct StatusHeader<Actions: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             HStack(spacing: 12) {
-                indicator
+                // Desligado não há luz, então o símbolo ajuda a notar.
+                if !isActive {
+                    Image(systemName: status.symbol)
+                        .font(.title3.bold())
+                        .foregroundStyle(Brand.secondaryText)
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(status.title)
                         .font(.title2.bold())
@@ -74,7 +78,7 @@ struct StatusHeader<Actions: View>: View {
                     if !isCompact {
                         Text(status.detail)
                             .font(.subheadline)
-                            .foregroundStyle(isActive ? Color.white : Brand.secondaryText)
+                            .foregroundStyle(isActive ? Color.primary : Brand.secondaryText)
                     }
                 }
                 .lineLimit(1)
@@ -86,65 +90,19 @@ struct StatusHeader<Actions: View>: View {
 
             Spacer(minLength: 0)
             HStack(spacing: 0) { actions }
+                .padding(.horizontal, 4)
+                .background(Color.primary.opacity(0.11), in: Capsule())
+                .overlay { Capsule().strokeBorder(Color.primary.opacity(0.18), lineWidth: 1) }
         }
         // Letra maior que isso cortaria o estado, que precisa caber inteiro.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .foregroundStyle(isActive ? Color.white : Color.primary)
-        .padding(.leading)
-        .padding(.trailing, 8)
+        .padding(.leading, 20)
+        .padding(.trailing, 12)
         .padding(.vertical, isCompact ? 4 : 12)
-        .background { backdrop.ignoresSafeArea(edges: [.top, .horizontal]) }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: status.tone)
-    }
-
-    private var indicator: some View {
-        ZStack {
-            Circle().fill(isActive ? Color.white.opacity(0.22) : Brand.outline.opacity(0.5))
-            switch status.tone {
-            case .listening:
-                VoiceMeter()
-            case .speaking:
-                Image(systemName: status.symbol)
-                    .font(.title3.bold())
-                    .symbolEffect(.variableColor.iterative, isActive: !reduceMotion)
-            case .off:
-                Image(systemName: status.symbol).font(.title3.bold())
-            }
-        }
-        .frame(width: isCompact ? 40 : 52, height: isCompact ? 40 : 52)
-    }
-
-    private var backdrop: some View {
-        LinearGradient(colors: backdropColors, startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-
-    private var backdropColors: [Color] {
-        switch status.tone {
-        case .off: [Brand.surface, Brand.surface]
-        case .listening: [Brand.sound, Brand.soundDeep]
-        case .speaking: [Brand.text, Brand.textDeep]
-        }
     }
 }
 
-/// Barras que seguem o volume real do microfone. Se elas mexem quando
-/// alguém fala, o iPhone está mesmo captando o som.
-struct VoiceMeter: View {
-    @Environment(TranscriptionStore.self) private var store
-    private let shape = [0.55, 1, 0.75, 0.5]
-
-    var body: some View {
-        HStack(spacing: 3) {
-            ForEach(shape.indices, id: \.self) { index in
-                Capsule().frame(width: 5, height: max(5, 32 * store.level * shape[index]))
-            }
-        }
-        .animation(.easeOut(duration: 0.12), value: store.level)
-        .accessibilityHidden(true)
-    }
-}
-
-/// Botão de símbolo para a faixa do topo.
+/// Botão de símbolo para o topo da tela.
 struct HeaderButton: View {
     let symbol: String
     let label: String

@@ -39,7 +39,7 @@ O áudio não é gravado nem enviado. O texto da conversa fica salvo só no iPho
 
 O app abre já ouvindo. Ao sair, o microfone desliga; ao voltar, ou depois de uma ligação, ele liga sozinho. O botão de pausa no topo é opcional.
 
-Rosa é som, azul é texto e lilás é o som virando texto. A faixa do topo fica toda rosa com o microfone ligado, azul quando o iPhone fala e neutra com o microfone desligado. O estado também aparece escrito e com símbolo.
+Rosa é som, azul é texto e lilás é o som virando texto. A luz do topo fica rosa com o microfone ligado, azul quando o iPhone fala e apagada com o microfone desligado. As bolinhas acendem com o volume da voz. O estado também aparece escrito.
 
 O workflow **Fotografar telas** abre o app no simulador e guarda uma foto de cada tela.
 
@@ -53,7 +53,8 @@ O workflow **Fotografar telas** abre o app no simulador e guarda uma foto de cad
 | `TranscriptLine.swift` | Uma fala e o prazo de 48 horas |
 | `TranscriptionStore.swift` | Estado do app, prévia e texto final |
 | `TranscriptView.swift` | Tela principal |
-| `StatusHeader.swift` | Faixa que mostra se o iPhone está ouvindo |
+| `StatusHeader.swift` | Topo que diz se o iPhone está ouvindo |
+| `StatusGlow.swift` | Luz e bolinhas que mostram se ele ouve ou fala |
 | `Brand.swift` | Cores, botões e símbolo do app |
 | `ExportView.swift` | Copiar, salvar ou enviar falas |
 | `ReplyView.swift` | Resposta em letra grande e em voz alta |
