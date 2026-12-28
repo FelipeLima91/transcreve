@@ -125,7 +125,7 @@
 		};
 		AA000000000000000000000D = {isa = XCConfigurationList; buildConfigurations = (AA000000000000000000000F, AA0000000000000000000010, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		AA000000000000000000000B = {isa = XCConfigurationList; buildConfigurations = (AA0000000000000000000011, AA0000000000000000000012, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-		AA000000000000000000000E = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/argmaxinc/argmax-oss-swift.git"; requirement = {kind = exactVersion; version = 1.2.0; }; };
+		AA000000000000000000000E = {isa = XCLocalSwiftPackageReference; relativePath = Pacotes/WhisperKit; };
 		AA0000000000000000000002 = {isa = XCSwiftPackageProductDependency; package = AA000000000000000000000E; productName = WhisperKit; };
 	};
 	rootObject = AA000000000000000000000C;

@@ -10,7 +10,7 @@ Cada fala é apagada do app 48 horas depois. Para guardar, toque no ícone de co
 
 Precisa de Xcode 16 ou mais novo e iPhone com iOS 17 ou mais novo.
 
-1. Clone o repositório e abra `Transcreve.xcodeproj`. O Xcode baixa o WhisperKit sozinho.
+1. Clone o repositório e abra `Transcreve.xcodeproj`. O WhisperKit já vem junto, em `Pacotes/`, então o Xcode não precisa baixar nada.
 2. Em **Xcode > Settings > Accounts**, entre com seu Apple ID.
 3. No alvo **Transcreve > Signing & Capabilities**, escolha seu time (Personal Team serve).
 4. Se o Xcode disser que o identificador já está em uso, troque `br.com.transcreve.app` por um seu.
