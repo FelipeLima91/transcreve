@@ -44,10 +44,11 @@ struct BrandButtonStyle: ButtonStyle {
         configuration.label
             .font(.title3.weight(.semibold))
             .fontDesign(.rounded)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .foregroundStyle(isEnabled ? foreground : Brand.secondaryText)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: verticalSizeClass == .compact ? 46 : 60)
             .background(isEnabled ? fill : Brand.surface, in: Capsule())
             .overlay {

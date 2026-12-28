@@ -57,7 +57,7 @@ struct StatusHeader<Actions: View>: View {
                 indicator
                 VStack(alignment: .leading, spacing: 1) {
                     Text(status.title)
-                        .font(.title3.bold())
+                        .font(.title2.bold())
                         .fontDesign(.rounded)
                     if !isCompact {
                         Text(status.detail)
@@ -66,7 +66,7 @@ struct StatusHeader<Actions: View>: View {
                     }
                 }
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.6)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(status.title). \(status.detail)")
@@ -75,6 +75,8 @@ struct StatusHeader<Actions: View>: View {
             Spacer(minLength: 0)
             HStack(spacing: 0) { actions }
         }
+        // Letra maior que isso cortaria o estado, que precisa caber inteiro.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .foregroundStyle(isActive ? Color.white : Color.primary)
         .padding(.leading)
         .padding(.trailing, 8)

@@ -55,7 +55,8 @@ struct ReplyView: View {
         .onAppear {
             guard TranscriptionStore.demo != nil else { return }
             text = "Quero sim! Pode me buscar às uma e meia?"
-            isShowing = TranscriptionStore.demo == "responder-mostrar"
+            isShowing = TranscriptionStore.demo != "responder"
+            if TranscriptionStore.demo == "responder-falando" { speak() }
         }
         #endif
     }
@@ -107,7 +108,7 @@ struct ReplyView: View {
             Button { isShowing.toggle() } label: {
                 Label(
                     isShowing ? "Editar" : "Mostrar",
-                    systemImage: isShowing ? "pencil" : "textformat.size.larger"
+                    systemImage: isShowing ? "pencil" : "arrow.up.left.and.arrow.down.right"
                 )
             }
             .buttonStyle(.brand(.text))

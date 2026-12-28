@@ -25,6 +25,7 @@ struct ExportView: View {
                 .listRowBackground(Brand.surface)
                 Section {
                     Button("Apagar toda a conversa", systemImage: "trash", role: .destructive) { confirmsClear = true }
+                        .tint(.red)
                 }
                 .listRowBackground(Brand.surface)
             }

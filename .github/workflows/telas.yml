@@ -44,17 +44,19 @@ jobs:
             nome=$1; shift
             xcrun simctl launch --terminate-running-process "$id" br.com.transcreve.app \
               -AppleLanguages '(pt-BR)' -AppleLocale pt_BR "$@"
-            sleep 6
+            sleep "${espera:-6}"
             xcrun simctl io "$id" screenshot "telas/$nome.png"
           }
           foto aquecimento -tela pronto
-          for tela in baixando pronto esperando ouvindo pausado responder responder-mostrar conversa ajustes; do
+          espera=3
+          for tela in baixando pronto esperando ouvindo pausado responder responder-mostrar responder-ouvindo responder-falando conversa ajustes; do
             foto "$tela" -tela "$tela"
           done
           foto claro-ouvindo -tela ouvindo -altoContraste NO
           foto claro-pausado -tela pausado -altoContraste NO
           xcrun simctl ui "$id" content_size accessibility-large
           foto letra-grande -tela pronto
+          foto letra-grande-ouvindo -tela ouvindo
           rm telas/aquecimento.png
 
       - uses: actions/upload-artifact@v4
