@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Escreve a resposta, mostra em letra enorme e lê em voz alta.
+/// Escreve a resposta em letra grande e lê em voz alta. O microfone fica
+/// ligado enquanto a pessoa digita e só desliga durante a leitura.
 struct ReplyView: View {
     @Environment(TranscriptionStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -8,12 +9,12 @@ struct ReplyView: View {
     @AppStorage("vibrar") private var vibrates = true
     @FocusState private var isTyping: Bool
     @State private var text = ""
-    @State private var isShowing = false
     @State private var player = VoicePlayer()
     @State private var resumesListening = false
     @State private var speechFailed = false
 
     private var isBlank: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var canTurnOnMicrophone: Bool { store.phase == .ready && !player.isSpeaking }
 
     /// Deixa claro quem está usando o som: o microfone ou o alto-falante.
     private var status: ListeningStatus {
@@ -24,19 +25,34 @@ struct ReplyView: View {
             )
         }
         var status = store.status
-        if store.phase == .ready { status.detail = "Só mostra e fala o seu texto" }
+        if canTurnOnMicrophone { status.detail = "Toque no microfone para ligar" }
         return status
     }
 
     var body: some View {
         VStack(spacing: 0) {
             StatusHeader(status: status) {
+                if canTurnOnMicrophone {
+                    HeaderButton(symbol: "mic.fill", label: "Ligar microfone") { listen() }
+                }
                 HeaderButton(symbol: "xmark", label: "Fechar") { dismiss() }
             }
-            if isShowing { shownText } else { editor }
+            if let heard { heardStrip(heard) }
+            editor
             bottomBar
         }
         .background(Brand.background.ignoresSafeArea())
+        .onAppear {
+            isTyping = true
+            listen()
+            #if DEBUG
+            if let demo = TranscriptionStore.demo { showDemo(demo) }
+            #endif
+        }
+        // Se o modelo ainda estava abrindo, liga assim que ficar pronto.
+        .onChange(of: store.phase) { old, new in
+            if old == .preparing, new == .ready { listen() }
+        }
         .onDisappear { player.stop() }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .background, player.isSpeaking else { return }
@@ -51,69 +67,85 @@ struct ReplyView: View {
         } message: {
             Text("O som pode estar em uso por outro app ou ligação. Tente de novo.")
         }
-        #if DEBUG
-        .onAppear {
-            guard TranscriptionStore.demo != nil else { return }
-            text = "Quero sim! Pode me buscar às uma e meia?"
-            isShowing = TranscriptionStore.demo != "responder"
-            if TranscriptionStore.demo == "responder-falando" { speak() }
-        }
-        #endif
     }
+
+    // MARK: O que a outra pessoa está dizendo
+
+    private var heard: String? {
+        store.partial.isEmpty ? store.lines.last?.text : store.partial + "…"
+    }
+
+    private func heardStrip(_ heard: String) -> some View {
+        Text(heard)
+            .font(.title3.weight(.medium))
+            .foregroundStyle(store.partial.isEmpty ? Brand.olderText : Brand.mix)
+            .lineLimit(2)
+            .truncationMode(.head) // o fim da frase é o que acabou de ser dito
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal)
+            .padding(.vertical, 10)
+            .background(Brand.surface)
+            .accessibilityLabel("Última fala: \(heard)")
+    }
+
+    // MARK: Texto
 
     private var editor: some View {
-        TextField("Escreva aqui", text: $text, axis: .vertical)
-            .font(.system(size: 40, weight: .bold))
-            .focused($isTyping)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding()
-            .contentShape(Rectangle())
-            .onTapGesture { isTyping = true }
-            .onAppear { isTyping = true }
-            .overlay(alignment: .bottomTrailing) {
-                if !text.isEmpty {
-                    Button { text = "" } label: {
-                        Label("Limpar", systemImage: "xmark.circle.fill")
-                            .font(.headline)
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 44)
-                            .background(Brand.surface, in: Capsule())
+        GeometryReader { area in
+            TextEditor(text: $text)
+                .font(.system(size: fontSize(in: area.size), weight: .bold))
+                .scrollContentBackground(.hidden)
+                .focused($isTyping)
+                .overlay(alignment: .topLeading) {
+                    if text.isEmpty {
+                        Text("Escreva aqui")
+                            .font(.system(size: 44, weight: .bold))
+                            .foregroundStyle(Brand.secondaryText)
+                            .padding(.leading, 5)
+                            .padding(.top, 8)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
                     }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal)
                 }
-            }
-    }
-
-    /// Usa a maior letra que couber na tela, para ler de longe.
-    private var shownText: some View {
-        ViewThatFits(in: .vertical) {
-            ForEach([84.0, 68, 54, 42], id: \.self) { size in shown(size) }
-            ScrollView { shown(42) }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
-        .onTapGesture { isShowing = false }
+        .padding(.horizontal, 12)
+        .padding(.top, 4)
     }
 
-    private func shown(_ size: Double) -> some View {
-        Text(text)
-            .font(.system(size: size, weight: .bold))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
+    /// A maior letra em que o texto cabe inteiro, sem partir palavras.
+    /// Com o teclado fechado sobra espaço, então ela cresce sozinha.
+    private func fontSize(in area: CGSize) -> CGFloat {
+        let sizes: [CGFloat] = isTyping || text.isEmpty ? [44, 36, 30] : [84, 68, 54, 44, 36, 30]
+        let width = area.width - 12
+        let height = area.height - 20
+        let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        return sizes.first { size in
+            let font: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: size, weight: .bold)]
+            guard words.allSatisfy({ ($0 as NSString).size(withAttributes: font).width <= width }) else { return false }
+            let box = (text as NSString).boundingRect(
+                with: CGSize(width: width, height: .greatestFiniteMagnitude),
+                options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: font, context: nil
+            )
+            return box.height <= height
+        } ?? 30
     }
+
+    // MARK: Rodapé
 
     private var bottomBar: some View {
-        HStack(spacing: 12) {
-            Button { isShowing.toggle() } label: {
-                Label(
-                    isShowing ? "Editar" : "Mostrar",
-                    systemImage: isShowing ? "pencil" : "arrow.up.left.and.arrow.down.right"
-                )
+        VStack(spacing: 8) {
+            HStack {
+                if isTyping {
+                    smallButton("Fechar teclado", symbol: "keyboard.chevron.compact.down") { isTyping = false }
+                }
+                Spacer(minLength: 8)
+                if !text.isEmpty {
+                    smallButton("Limpar", symbol: "xmark.circle.fill") {
+                        text = ""
+                        isTyping = true
+                    }
+                }
             }
-            .buttonStyle(.brand(.text))
-            .disabled(isBlank && !isShowing)
-
             Button {
                 if player.isSpeaking { player.stop() } else { speak() }
             } label: {
@@ -122,15 +154,36 @@ struct ReplyView: View {
                     systemImage: player.isSpeaking ? "stop.fill" : "speaker.wave.2.fill"
                 )
             }
-            .buttonStyle(.brand(player.isSpeaking ? .quiet : .sound))
+            .buttonStyle(.brand(player.isSpeaking ? .quiet : .text))
             .disabled(isBlank && !player.isSpeaking)
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
     }
 
-    /// Pausa a escuta enquanto fala, para a voz do iPhone não virar transcrição.
+    private func smallButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(Brand.surface, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: Som
+
+    private func listen() {
+        Task { await store.start(vibrates: vibrates) }
+    }
+
+    /// Desliga o microfone enquanto fala, para a voz do iPhone não virar
+    /// transcrição, e fecha o teclado para o texto aparecer bem grande.
     private func speak() {
+        isTyping = false
         resumesListening = store.phase == .listening
         store.pause()
         do {
@@ -144,6 +197,15 @@ struct ReplyView: View {
     private func resumeListening() {
         guard resumesListening else { return }
         resumesListening = false
-        Task { await store.start(vibrates: vibrates) }
+        listen()
     }
+
+    #if DEBUG
+    private func showDemo(_ name: String) {
+        if name == "responder-vazio" { return }
+        text = "Quero sim! Pode me buscar às uma e meia?"
+        if name == "responder-fechado" { isTyping = false }
+        if name == "responder-falando" { speak() }
+    }
+    #endif
 }

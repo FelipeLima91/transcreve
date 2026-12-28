@@ -47,9 +47,11 @@ jobs:
             sleep "${espera:-6}"
             xcrun simctl io "$id" screenshot "telas/$nome.png"
           }
+          # Pula o tutorial do teclado, que cobriria as teclas.
+          xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
           foto aquecimento -tela pronto
           espera=3
-          for tela in baixando pronto esperando ouvindo pausado responder responder-mostrar responder-ouvindo conversa ajustes; do
+          for tela in baixando pronto esperando ouvindo pausado responder-vazio responder responder-fechado conversa ajustes; do
             foto "$tela" -tela "$tela"
           done
           # A leitura dura poucos segundos: fotografa em sequência e mostra a cor da faixa.
