@@ -51,7 +51,7 @@ final class VoicePlayer: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     /// Prefere uma voz aprimorada, se a pessoa baixou alguma nos Ajustes.
-    private static var bestVoice: AVSpeechSynthesisVoice? {
+    static var bestVoice: AVSpeechSynthesisVoice? {
         AVSpeechSynthesisVoice.speechVoices()
             .filter { $0.language == "pt-BR" && $0.quality != .default }
             .max { $0.quality.rawValue < $1.quality.rawValue }

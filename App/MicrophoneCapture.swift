@@ -23,7 +23,11 @@ final class MicrophoneCapture: @unchecked Sendable {
     /// Definido antes de `start()` e nunca trocado com o microfone ligado.
     var onBuffer: (@Sendable (AVAudioPCMBuffer) -> Void)?
 
+    /// No teste automático o som vem de `feed`, sem ligar o microfone.
+    var isSimulated = false
+
     func start() throws {
+        guard !isSimulated else { return }
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.record, mode: .default)
         // Sem isto o iPhone bloqueia a vibração enquanto grava.
@@ -39,10 +43,29 @@ final class MicrophoneCapture: @unchecked Sendable {
     }
 
     func stop() {
+        guard !isSimulated else { return }
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers = []
         stopEngine()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    /// Entrega som em 16 kHz como se viesse do microfone.
+    func feed(_ samples: [Float]) {
+        guard isSimulated,
+              let format = AVAudioFormat(
+                  commonFormat: .pcmFormatFloat32, sampleRate: Double(SpeechSegmenter.sampleRate),
+                  channels: 1, interleaved: false
+              ),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
+              let channel = buffer.floatChannelData?[0]
+        else { return }
+        for (index, sample) in samples.enumerated() { channel[index] = sample }
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        onBuffer?(buffer)
+        lock.lock()
+        pending.append(contentsOf: samples)
+        lock.unlock()
     }
 
     /// Retira o áudio acumulado desde a última chamada.

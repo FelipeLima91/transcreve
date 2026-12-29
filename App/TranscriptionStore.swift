@@ -75,6 +75,14 @@ final class TranscriptionStore {
     @ObservationIgnored private var startFailed = false
     @ObservationIgnored private var engine: SpeechEngine?
     @ObservationIgnored private var loadedModel: SpeechModel?
+    /// Conversa e escolhas da pessoa enquanto o teste automático roda.
+    private struct SetAside {
+        let lines: [TranscriptLine]
+        let model: SpeechModel?
+        let isMuted: Bool
+    }
+
+    @ObservationIgnored private var setAside: SetAside?
     /// Muda quando a conversa é apagada, para uma fala atrasada não voltar.
     @ObservationIgnored private var clearings = 0
     /// Sem Whisper: o texto do iPhone já é o final.
@@ -195,6 +203,10 @@ final class TranscriptionStore {
         if Self.demo != nil { return }
         #endif
         guard await !AVAudioApplication.requestRecordPermission() else {
+            #if DEBUG
+            // Ninguém responderia ao pedido no teste do GitHub.
+            if UserDefaults.standard.bool(forKey: "autoteste") { return }
+            #endif
             await LiveTranscriber.requestPermission()
             return
         }
@@ -326,6 +338,42 @@ final class TranscriptionStore {
         let next = (smoothLevel * 5).rounded() / 5
         if level != next { level = next }
     }
+
+    // MARK: Teste automático
+
+    /// Guarda a conversa de lado e usa o app inteiro, menos o microfone.
+    func beginTest(isSimulated: Bool) async {
+        isSuspended = true
+        pause()
+        await workerTask?.value
+        setAside = SetAside(lines: lines, model: loadedModel, isMuted: isMuted)
+        lines = []
+        partial = ""
+        isMuted = false
+        microphone.isSimulated = isSimulated
+        isSuspended = false
+    }
+
+    func endTest() async {
+        isSuspended = true
+        pause()
+        await workerTask?.value
+        microphone.isSimulated = false
+        partial = ""
+        if let setAside {
+            lines = setAside.lines
+            isMuted = setAside.isMuted
+            let model = setAside.model
+            self.setAside = nil
+            if let model { await load(model) }
+        }
+        isSuspended = false
+    }
+
+    func feed(_ samples: [Float]) { microphone.feed(samples) }
+
+    /// Nada está sendo ouvido nem escrito.
+    var isIdle: Bool { !segmenter.isSpeaking && !isWriting && queue.isEmpty && partial.isEmpty }
 
     // MARK: Velocidade
 
@@ -576,7 +624,8 @@ final class TranscriptionStore {
     }
 
     private func save() {
-        guard let data = try? JSONEncoder().encode(lines) else { return }
+        // O teste nunca mexe na conversa salva.
+        guard setAside == nil, let data = try? JSONEncoder().encode(lines) else { return }
         try? data.write(to: Self.fileURL, options: [.atomic, .completeFileProtection])
     }
 

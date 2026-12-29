@@ -145,6 +145,8 @@ flowchart LR
 | `GhostText.swift` | Frases que o Whisper inventa no silêncio |
 | `LiveTranscriber.swift` | Rascunho na hora, com o reconhecimento do iPhone |
 | `SpeechModel.swift` | Download e uso do WhisperKit |
+| `QualityTest.swift` | Teste automático e relatório |
+| `QualityScore.swift` | Compara o que foi dito com o que foi escrito |
 | `VoicePlayer.swift` | Leitura do texto com a voz do iPhone |
 | **Dados e estado** | |
 | `TranscriptionStore.swift` | Estado do app, prévia e texto final |
@@ -170,14 +172,28 @@ No Mac, na pasta do projeto:
 
 ```bash
 swiftc App/SpeechSegmenter.swift App/SpeedMeter.swift \
-  App/TranscriptLine.swift App/Vocabulary.swift App/GhostText.swift \
+  App/TranscriptLine.swift App/Vocabulary.swift App/GhostText.swift App/QualityScore.swift \
   Tests/main.swift -o /tmp/testes && /tmp/testes
 ```
 
-No GitHub Actions há dois workflows:
+No GitHub Actions há três workflows:
 
 - **Compilar app iPhone:** a cada push, roda os testes, inclusive o de voz com barulho, compila o app e guarda um IPA sem assinatura.
 - **Fotografar telas:** iniciado à mão, abre o app no simulador e guarda uma foto de cada tela.
+
+- **Testar transcrição:** iniciado à mão, roda o teste automático do app no simulador, com o modelo Base, e mostra o relatório.
+
+### Teste de qualidade no iPhone
+
+**Ajustes > Teste automático** fala frases conhecidas, compara com o texto que saiu e gera um relatório com erros, demora, temperatura, processador, memória e bateria. Dá para comparar o reconhecimento da Apple com o Whisper.
+
+Para testar também o microfone, escolha **Som: Microfone** e faça o Mac falar as mesmas frases:
+
+```bash
+Scripts/falar.sh 3   # repete 3 vezes
+```
+
+Para comparar com outro app, como o Transcrição Instantânea do Google, toque o mesmo som para os dois e cole o texto dele em **Ajustes > Comparar com outro app**.
 
 As próximas ideias estão no [BACKLOG.md](BACKLOG.md).
 

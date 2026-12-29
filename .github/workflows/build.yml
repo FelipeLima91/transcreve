@@ -17,7 +17,7 @@ jobs:
       - name: Testar a separação de falas e o prazo de 48 horas
         run: |
           set -euo pipefail
-          swiftc App/SpeechSegmenter.swift App/SpeedMeter.swift App/TranscriptLine.swift App/Vocabulary.swift App/GhostText.swift Tests/main.swift -o /tmp/segmenter-tests
+          swiftc App/SpeechSegmenter.swift App/SpeedMeter.swift App/TranscriptLine.swift App/Vocabulary.swift App/GhostText.swift App/QualityScore.swift Tests/main.swift -o /tmp/segmenter-tests
           /tmp/segmenter-tests
 
       - name: Testar a separação entre voz e barulho

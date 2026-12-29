@@ -115,8 +115,12 @@ struct TranscriptView: View {
         }
         .sheet(isPresented: $showsExport) { ExportView() }
         #if DEBUG
+        .task {
+            guard UserDefaults.standard.bool(forKey: "autoteste") else { return }
+            await QualityTest().run(QualityTest.Options(models: [model]), store: store)
+        }
         .onAppear {
-            showsSettings = ["ajustes", "velocidade", "palavras", "correcoes", "privacidade", "licencas"]
+            showsSettings = ["ajustes", "velocidade", "palavras", "correcoes", "privacidade", "licencas", "teste", "comparar"]
                 .contains(TranscriptionStore.demo)
             showsExport = TranscriptionStore.demo == "conversa"
             isWriting = TranscriptionStore.demo?.hasPrefix("responder") == true

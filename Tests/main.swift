@@ -88,6 +88,14 @@ check(HeatSaver.shouldWait(queued: 3, waiting: 1), "iPhone quente junta falas cu
 check(!HeatSaver.shouldWait(queued: 16, waiting: 1), "iPhone quente não espera com bastante áudio")
 check(!HeatSaver.shouldWait(queued: 3, waiting: 12), "iPhone quente não segura o texto para sempre")
 
+check(QualityScore.errors(expected: "Oi, tudo bem?", got: "oi tudo bem") == 0, "pontuação não conta como erro")
+check(QualityScore.errors(expected: "São trinta e cinco reais.", got: "São R$ 35") == 0, "número em algarismos não é erro")
+check(QualityScore.errors(expected: "às duas horas", got: "às 2h") == 0, "hora abreviada não é erro")
+check(QualityScore.errors(expected: "leve um casaco", got: "leve casaco azul") == 2, "palavras trocadas e faltando são erros")
+check(QualityScore.errors(expected: "sim", got: "") == 1 && QualityScore.errors(expected: "", got: "obrigado") == 1, "texto vazio ou inventado é erro")
+
+check(QualityScore.accuracy(expected: "leve o seu casaco", got: "leve o seu") == 75, "nota de um texto inteiro")
+
 check(GhostText.isSuspicious("Obrigado."), "\"obrigado\" sozinho é suspeito")
 check(GhostText.isSuspicious("Obrigado. Obrigado! Muito obrigado."), "\"obrigado\" repetido é suspeito")
 check(!GhostText.isSuspicious("Obrigado, doutor."), "\"obrigado\" numa frase não é suspeito")

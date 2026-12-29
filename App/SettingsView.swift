@@ -2,7 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     /// O nome é o mesmo da tela de exemplo usada nas fotos.
-    private enum Page: String, Hashable { case palavras, correcoes, privacidade, licencas }
+    private enum Page: String, Hashable { case palavras, correcoes, privacidade, licencas, teste, comparar }
 
     @Environment(TranscriptionStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -101,6 +101,8 @@ struct SettingsView: View {
                 case .palavras: WordsView()
                 case .correcoes: CorrectionsView()
                 case .privacidade: DocumentView(title: "Privacidade", file: "Privacidade")
+                case .teste: QualityTestView(currentModel: SpeechModel(rawValue: modelID) ?? .recommended)
+                case .comparar: CompareTextView()
                 case .licencas: DocumentView(title: "Licenças", file: "Licencas")
                 }
             }
@@ -125,6 +127,8 @@ struct SettingsView: View {
             LabeledContent("Texto final", value: seconds(store.speed.finalText))
             LabeledContent("Tempo do modelo", value: seconds(store.speed.model))
             LabeledContent("iPhone", value: store.load.message?.title ?? "Normal")
+            NavigationLink("Teste automático", value: Page.teste)
+            NavigationLink("Comparar com outro app", value: Page.comparar)
             Button("Zerar medidas") { store.resetSpeed() }
                 .disabled(store.speed.isEmpty)
                 .id("velocidade")

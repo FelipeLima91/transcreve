@@ -51,7 +51,7 @@ jobs:
           xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
           foto aquecimento -tela desligado
           espera=3
-          for tela in baixando ligando esperando musica pensando ouvindo desligado pausado sem-permissao responder-vazio responder responder-fechado responder-marcado conversa ajustes velocidade palavras correcoes privacidade licencas quente muito-quente atrasado; do
+          for tela in baixando ligando esperando musica pensando ouvindo desligado pausado sem-permissao responder-vazio responder responder-fechado responder-marcado conversa ajustes velocidade palavras correcoes privacidade licencas teste comparar quente muito-quente atrasado; do
             foto "$tela" -tela "$tela"
           done
           # A leitura dura poucos segundos: fotografa em sequência e mostra a cor do topo.
