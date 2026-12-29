@@ -44,15 +44,17 @@ extension TranscriptionStore {
     }
 
     private var listeningDetail: String {
-        if isHearingVoice { return "Voz detectada" }
+        if !partial.isEmpty { return "Voz detectada" }
+        if let soundName { return "Som: \(soundName)" }
+        if isHearingVoice { return "Som detectado" }
         if isWriting { return "Escrevendo…" }
         if isQuiet { return "Sem voz. Aproxime o iPhone" }
         return "Pode falar"
     }
 }
 
-/// Topo da tela: diz em palavras o que o iPhone está fazendo. A cor e o
-/// movimento ficam por conta da `StatusGlow`, atrás dele.
+/// Topo da tela: diz em palavras o que o iPhone está fazendo. A cor
+/// fica por conta da `StatusGlow`, atrás dele.
 struct StatusHeader<Actions: View>: View {
     let status: ListeningStatus
     @ViewBuilder var actions: Actions
@@ -65,12 +67,7 @@ struct StatusHeader<Actions: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             HStack(spacing: 12) {
-                // Desligado não há luz, então o símbolo ajuda a notar.
-                if !isActive {
-                    Image(systemName: status.symbol)
-                        .font(.title3.bold())
-                        .foregroundStyle(Brand.secondaryText)
-                }
+                SoundSymbol(status: status)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(status.title)
                         .font(.title2.bold())

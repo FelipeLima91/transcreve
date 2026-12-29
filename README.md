@@ -39,7 +39,7 @@ O Transcreve ajuda pessoas surdas ou com perda auditiva em conversas presenciais
 - **Texto na hora.** O reconhecimento do iPhone mostra as palavras, e o Whisper corrige logo depois.
 - **Resposta em voz alta.** Você escreve, o iPhone lê e marca cada palavra dita.
 - **Vibra quando alguém fala**, depois de 5 segundos de silêncio.
-- **Ignora barulho** que claramente não é voz. Vozes da TV ainda aparecem.
+- **Ignora barulho** e mostra o nome de sons comuns, como música e batidas. Vozes da TV ainda viram texto.
 - **Aprende seus nomes**, lugares e siglas, e troca erros que se repetem.
 - **Avisa se o iPhone esquentar** e passa a gastar menos.
 - **Letra de 20 a 72 pontos**, com fundo claro ou escuro.
@@ -141,7 +141,8 @@ flowchart LR
 | **Áudio e transcrição** | |
 | `MicrophoneCapture.swift` | Microfone, conversão para 16 kHz e interrupções |
 | `SpeechSegmenter.swift` | Detecta voz pelo volume e separa as falas |
-| `NoiseGate.swift` | Descarta trechos que são só barulho |
+| `NoiseGate.swift` | Separa voz de barulho e dá nome ao som |
+| `GhostText.swift` | Frases que o Whisper inventa no silêncio |
 | `LiveTranscriber.swift` | Rascunho na hora, com o reconhecimento do iPhone |
 | `SpeechModel.swift` | Download e uso do WhisperKit |
 | `VoicePlayer.swift` | Leitura do texto com a voz do iPhone |
@@ -157,7 +158,7 @@ flowchart LR
 | `SettingsView.swift` | Ajustes |
 | `VocabularyViews.swift` | Palavras, correções, privacidade e licenças |
 | `StatusHeader.swift` | Topo que diz se o iPhone está ouvindo |
-| `StatusGlow.swift` | Luz e bolinhas que reagem à voz |
+| `StatusGlow.swift` | Cor do topo e barras que mostram o som chegando |
 | `LoadBadge.swift` | Aviso de iPhone quente ou sobrecarregado |
 | `Brand.swift` | Cores, botões e símbolo do app |
 
@@ -169,7 +170,7 @@ No Mac, na pasta do projeto:
 
 ```bash
 swiftc App/SpeechSegmenter.swift App/SpeedMeter.swift \
-  App/TranscriptLine.swift App/Vocabulary.swift \
+  App/TranscriptLine.swift App/Vocabulary.swift App/GhostText.swift \
   Tests/main.swift -o /tmp/testes && /tmp/testes
 ```
 

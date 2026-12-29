@@ -32,8 +32,12 @@ final class TranscriptionStore {
     private(set) var speed = SpeedMeter()
     /// Avisa quando o iPhone está quente ou não acompanha a conversa.
     private(set) var load = PhoneLoad.normal
+    /// Som que não é voz, como "música", mostrado no topo por alguns segundos.
+    private(set) var soundName: String?
+    @ObservationIgnored private var soundNameUntil = Date.distantPast
     /// Volume real do microfone, de 0 a 1.
     private(set) var level = 0.0
+    @ObservationIgnored private var smoothLevel = 0.0
     /// Aviso visível quando a escuta para sem a pessoa pedir.
     var notice: String?
     private(set) var needsMicrophonePermission = false
@@ -169,6 +173,7 @@ final class TranscriptionStore {
         while !Task.isCancelled {
             startIfPossible()
             updateLoad()
+            if soundName != nil, Date() > soundNameUntil { soundName = nil }
             try? await Task.sleep(for: .seconds(1))
         }
     }
@@ -256,6 +261,8 @@ final class TranscriptionStore {
         if isHearingVoice { isHearingVoice = false }
         isQuiet = false
         level = 0
+        smoothLevel = 0
+        soundName = nil
         phase = .ready // o que já foi falado ainda termina de ser transcrito
         UIApplication.shared.isIdleTimerDisabled = false
     }
@@ -294,8 +301,9 @@ final class TranscriptionStore {
     /// Sobe na hora e desce aos poucos, para o olho acompanhar.
     private func updateLevel(_ samples: [Float]) {
         let loudness = samples.isEmpty ? 0 : (Double(SpeechSegmenter.decibels(samples)) + 55) / 40
-        // Em passos, para não redesenhar o topo por diferenças invisíveis.
-        let next = (max(min(loudness, 1), level * 0.7, 0) * 20).rounded(.down) / 20
+        // Em cinco passos, como as barras do símbolo, para quase não redesenhar.
+        smoothLevel = max(min(loudness, 1), smoothLevel * 0.7, 0)
+        let next = (smoothLevel * 5).rounded() / 5
         if level != next { level = next }
     }
 
@@ -404,17 +412,23 @@ final class TranscriptionStore {
         var batch = Array(queue.prefix(count))
         queue.removeFirst(count)
         workingSince = batch.lazy.compactMap(\.voiceEnd).first
+        // Sem palavras do iPhone nem voz clara, uma frase típica de ruído é descartada.
+        var hasClearVoice = !ignoresNoise || !drafts.prefix(count).allSatisfy(\.isEmpty)
         if ignoresNoise {
             // Se o iPhone já entendeu palavras no trecho, ele nunca é descartado.
             for index in batch.indices where drafts.indices.contains(index) && drafts[index].isEmpty {
-                if await NoiseGate.isNoise(batch[index].samples) { batch[index].samples = [] }
+                let reading = await NoiseGate.read(batch[index].samples)
+                hasClearVoice = hasClearVoice || reading.isClearVoice
+                guard reading.isNoise else { continue }
+                batch[index].samples = []
+                show(sound: reading.soundName)
             }
         }
-        await transcribeFinal(batch)
+        await transcribeFinal(batch, hasClearVoice: hasClearVoice)
         workingSince = nil
     }
 
-    private func transcribeFinal(_ batch: [PendingUtterance]) async {
+    private func transcribeFinal(_ batch: [PendingUtterance], hasClearVoice: Bool) async {
         let samples = batch.flatMap(\.samples)
         let round = measuring
         let started = Date()
@@ -423,7 +437,10 @@ final class TranscriptionStore {
         if !samples.isEmpty, let engine {
             do {
                 // Com fila, não gasta tempo tentando de novo um trecho difícil.
-                output = try await engine.transcribe(samples, retries: queue.isEmpty && !load.isHot, hint: vocabulary.hint)
+                // Nem em respiração e ruído, que esquentariam o iPhone à toa.
+                let retries = queue.isEmpty && !load.isHot && hasClearVoice
+                output = try await engine.transcribe(samples, retries: retries, hint: vocabulary.hint)
+                if !hasClearVoice, let text = output?.text, GhostText.isSuspicious(text) { output = nil }
             } catch {
                 hasFailed = true
             }
@@ -445,6 +462,12 @@ final class TranscriptionStore {
             return
         }
         save()
+    }
+
+    private func show(sound: String?) {
+        guard let sound else { return }
+        soundNameUntil = Date(timeIntervalSinceNow: 4)
+        if soundName != sound { soundName = sound }
     }
 
     private func record(_ batch: [PendingUtterance], started: Date) {
@@ -472,9 +495,10 @@ final class TranscriptionStore {
         let samples = segmenter.current
         let current = utterance
         lastPartialCount = samples.count
-        if ignoresNoise, await NoiseGate.isNoise(samples) { return }
+        let reading = ignoresNoise ? await NoiseGate.read(samples) : NoiseGate.Reading()
+        if reading.isNoise { return }
         guard let output = try? await engine.transcribe(samples, retries: false, hint: vocabulary.hint),
-              !output.text.isEmpty
+              !output.text.isEmpty, reading.isClearVoice || !GhostText.isSuspicious(output.text)
         else { return }
         let text = vocabulary.corrected(output.text)
         if utterance == current {
@@ -538,7 +562,11 @@ final class TranscriptionStore {
             notice = "O app precisa do microfone. Libere em Ajustes > Transcreve > Microfone."
         case "esperando":
             phase = .listening
-            level = 0.15
+            level = 0.2
+        case "musica":
+            phase = .listening
+            level = 0.6
+            soundName = "música"
         case "pensando":
             phase = .listening
             level = 0.7

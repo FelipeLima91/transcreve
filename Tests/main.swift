@@ -88,6 +88,11 @@ check(HeatSaver.shouldWait(queued: 3, waiting: 1), "iPhone quente junta falas cu
 check(!HeatSaver.shouldWait(queued: 16, waiting: 1), "iPhone quente não espera com bastante áudio")
 check(!HeatSaver.shouldWait(queued: 3, waiting: 12), "iPhone quente não segura o texto para sempre")
 
+check(GhostText.isSuspicious("Obrigado."), "\"obrigado\" sozinho é suspeito")
+check(GhostText.isSuspicious("Obrigado. Obrigado! Muito obrigado."), "\"obrigado\" repetido é suspeito")
+check(!GhostText.isSuspicious("Obrigado, doutor."), "\"obrigado\" numa frase não é suspeito")
+check(["Hum.", "Sim.", "Não.", "Oi!", ""].allSatisfy { !GhostText.isSuspicious($0) }, "\"hum\", \"sim\" e \"não\" nunca são suspeitos")
+
 var vocabulary = Vocabulary()
 check(vocabulary.hint == nil && vocabulary.corrected("oi") == "oi", "vocabulário vazio não muda nada")
 vocabulary.addCorrection(wrong: "elena", right: "Helena")
