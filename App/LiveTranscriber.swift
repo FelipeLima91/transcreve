@@ -6,7 +6,7 @@ import Speech
 /// Sem o Whisper, é também o texto final.
 /// Funciona apenas no aparelho; se não der, o áudio nunca vai para a Apple.
 @MainActor
-final class LiveTranscriber {
+final class LiveTranscriber: AppleRecognizer {
     /// Texto da fala atual, cada vez que muda.
     var onText: (@MainActor (String) -> Void)?
     /// Nomes e siglas que a pessoa cadastrou.

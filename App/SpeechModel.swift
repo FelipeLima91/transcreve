@@ -6,7 +6,9 @@ enum SpeechModel: String, CaseIterable, Identifiable {
     case large = "openai_whisper-large-v3-v20240930_626MB"
     case small = "openai_whisper-small"
     case base = "openai_whisper-base"
-    /// Só o reconhecimento de fala da Apple, sem Whisper e sem download.
+    /// Motor da Apple que chegou no iOS 26, sem Whisper.
+    case appleNew = "apple-novo"
+    /// Motor antigo da Apple, o mesmo do ditado, sem Whisper.
     case apple
 
     var id: String { rawValue }
@@ -16,16 +18,27 @@ enum SpeechModel: String, CaseIterable, Identifiable {
         case .large: "Mais preciso (Large v3 Turbo)"
         case .small: "Equilibrado (Small)"
         case .base: "Mais rápido (Base)"
-        case .apple: "Só o da Apple, sem Whisper"
+        case .appleNew: "Apple novo, sem Whisper"
+        case .apple: "Apple antigo, sem Whisper"
         }
     }
 
     /// Modelos que o WhisperKit indica como compatíveis com este aparelho,
-    /// mais o da Apple.
+    /// mais os da Apple.
     static var compatible: [SpeechModel] {
         let supported = WhisperKit.recommendedModels().supported
         let matches = allCases.filter { supported.contains($0.rawValue) }
-        return (matches.isEmpty ? [.base] : matches) + [.apple]
+        return (matches.isEmpty ? [.base] : matches) + appleOnly
+    }
+
+    /// Sem Whisper: o texto da Apple já é o final.
+    var isApple: Bool { self == .apple || self == .appleNew }
+
+    static var appleOnly: [SpeechModel] {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) { return [.appleNew, .apple] }
+        #endif
+        return [.apple]
     }
 
     static var recommended: SpeechModel { compatible[0] }

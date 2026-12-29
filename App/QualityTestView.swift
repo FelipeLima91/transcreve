@@ -2,19 +2,19 @@ import SwiftUI
 
 /// Tela do teste automático, dentro dos Ajustes.
 struct QualityTestView: View {
-    private enum Choice: Hashable { case both, current }
+    private enum Choice: Hashable { case all, current }
 
     let currentModel: SpeechModel
     @Environment(TranscriptionStore.self) private var store
     @State private var test = QualityTest()
-    @State private var choice = Choice.both
+    @State private var choice = Choice.all
     @State private var minutes = 0.0
     @State private var usesMicrophone = false
 
     private var models: [SpeechModel] {
-        guard choice == .both, !usesMicrophone else { return [currentModel] }
-        // O da Apple vai primeiro: deve esquentar menos e atrapalhar menos o outro.
-        return [.apple, currentModel == .apple ? .recommended : currentModel]
+        guard choice == .all, !usesMicrophone else { return [currentModel] }
+        // Os da Apple vão primeiro: devem esquentar menos e atrapalhar menos o outro.
+        return SpeechModel.appleOnly + [currentModel.isApple ? .recommended : currentModel]
     }
 
     var body: some View {
@@ -37,7 +37,7 @@ struct QualityTestView: View {
             }
             if !usesMicrophone {
                 Picker("Modelo", selection: $choice) {
-                    Text("Apple e Whisper").tag(Choice.both)
+                    Text("Apple e Whisper").tag(Choice.all)
                     Text("Só o atual").tag(Choice.current)
                 }
                 Picker("Duração de cada um", selection: $minutes) {

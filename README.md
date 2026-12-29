@@ -72,7 +72,7 @@ Na primeira abertura o app baixa o modelo de voz, de até 626 MB. Use Wi-Fi. Dep
 | O iPhone não confia no desenvolvedor | **Ajustes > Geral > VPN e Gerenciamento de Dispositivo** |
 | O app parou de abrir depois de 7 dias | É o limite da conta Apple gratuita. Repita o passo 4; a conversa de até 48 horas e o modelo continuam no iPhone |
 | As palavras demoram a aparecer | Libere o **Reconhecimento de Fala** e ative o **Ditado** em português em **Ajustes > Geral > Teclado** |
-| O texto atrasa ou o iPhone esquenta | Escolha **Só o da Apple, sem Whisper** ou um modelo mais leve nos Ajustes do app |
+| O texto atrasa ou o iPhone esquenta | Escolha **Apple novo, sem Whisper** ou um modelo mais leve nos Ajustes do app |
 
 </details>
 
@@ -107,7 +107,7 @@ O estado também aparece sempre escrito no topo da tela.
 | 12 | Small, equilibrado |
 | XS, XR, 11 e SE 2 | Base, o mais rápido |
 
-Dá para trocar nos Ajustes do app, entre os modelos compatíveis com o aparelho. A opção **Só o da Apple, sem Whisper** usa apenas o reconhecimento do iPhone: não baixa modelo pelo app e deve esquentar menos, mas pode errar mais.
+Dá para trocar nos Ajustes do app, entre os modelos compatíveis com o aparelho. As opções **Apple novo** (iOS 26) e **Apple antigo** dispensam o Whisper e devem esquentar menos. O novo pode baixar o português uma vez.
 
 ## Privacidade
 
@@ -147,6 +147,7 @@ flowchart LR
 | `SpeechModel.swift` | Download e uso do WhisperKit |
 | `QualityTest.swift` | Teste automático e relatório |
 | `QualityScore.swift` | Compara o que foi dito com o que foi escrito |
+| `NewAppleTranscriber.swift` | Motor novo da Apple, do iOS 26 |
 | `VoicePlayer.swift` | Leitura do texto com a voz do iPhone |
 | **Dados e estado** | |
 | `TranscriptionStore.swift` | Estado do app, prévia e texto final |

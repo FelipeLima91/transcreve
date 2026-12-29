@@ -52,7 +52,8 @@ final class TranscriptionStore {
     var vocabulary = Vocabulary() {
         didSet {
             guard vocabulary != oldValue else { return }
-            live.words = vocabulary.words
+            classic.words = vocabulary.words
+            modern?.words = vocabulary.words
             if let data = try? JSONEncoder().encode(vocabulary) {
                 UserDefaults.standard.set(data, forKey: Self.vocabularyKey)
             }
@@ -68,6 +69,8 @@ final class TranscriptionStore {
         let queuedAt = Date()
         /// Fala que o iPhone ainda está terminando, no modo sem Whisper.
         var appleID: Int?
+        /// Motor da Apple que ouviu esta fala, mesmo que a pessoa troque de modelo.
+        var recognizer: (any AppleRecognizer)?
     }
 
     /// O iPhone está lendo um texto em voz alta, então o microfone espera.
@@ -86,9 +89,14 @@ final class TranscriptionStore {
     /// Muda quando a conversa é apagada, para uma fala atrasada não voltar.
     @ObservationIgnored private var clearings = 0
     /// Sem Whisper: o texto do iPhone já é o final.
-    private var usesApple: Bool { loadedModel == .apple }
+    private var usesApple: Bool { loadedModel?.isApple == true }
     @ObservationIgnored private let microphone = MicrophoneCapture()
-    @ObservationIgnored private let live = LiveTranscriber()
+    @ObservationIgnored private let classic = LiveTranscriber()
+    /// Motor novo da Apple, criado só quando a pessoa o escolhe.
+    @ObservationIgnored private var modern: (any AppleRecognizer)?
+    private var live: any AppleRecognizer { loadedModel == .appleNew ? modern ?? classic : classic }
+    /// Qual motor da Apple está em uso, para o relatório do teste.
+    @ObservationIgnored private(set) var engineDetail = ""
     @ObservationIgnored private var segmenter = SpeechSegmenter()
     @ObservationIgnored private var queue: [PendingUtterance] = []
     @ObservationIgnored private var loadMonitor = LoadMonitor()
@@ -118,12 +126,8 @@ final class TranscriptionStore {
            let saved = try? JSONDecoder().decode(Vocabulary.self, from: data) {
             vocabulary = saved
         }
-        live.words = vocabulary.words
-        microphone.onBuffer = live.receiver
-        live.onText = { [weak self] text in
-            guard let self, self.phase == .listening else { return }
-            self.showPartial(self.vocabulary.corrected(text))
-        }
+        classic.words = vocabulary.words
+        connect(classic)
         microphone.onInterruption = { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, self.phase == .listening else { return }
@@ -131,6 +135,13 @@ final class TranscriptionStore {
                 self.notice = "Outro app usou o microfone. A escuta volta sozinha quando ele for liberado."
                 UINotificationFeedbackGenerator().notificationOccurred(.warning)
             }
+        }
+    }
+
+    private func connect(_ recognizer: any AppleRecognizer) {
+        recognizer.onText = { [weak self] text in
+            guard let self, self.phase == .listening else { return }
+            self.showPartial(self.vocabulary.corrected(text))
         }
     }
 
@@ -150,12 +161,13 @@ final class TranscriptionStore {
         engine = nil
         resetSpeed()
         if model == .apple {
-            live.resetFailure()
+            classic.resetFailure()
             phase = .ready
             return
         }
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
+        if model == .appleNew { return await loadModern() }
 
         do {
             let newEngine = try await SpeechEngine.load(
@@ -182,6 +194,36 @@ final class TranscriptionStore {
             loadedModel = nil
             phase = .failed("Não foi possível preparar o modelo. Confira a internet e o espaço livre no iPhone.\n\n\(error.localizedDescription)")
         }
+    }
+
+    private func loadModern() async {
+        do {
+            try await prepareModern()
+            guard loadedModel == .appleNew else { return }
+            phase = .ready
+        } catch {
+            guard loadedModel == .appleNew else { return }
+            loadedModel = nil
+            phase = .failed("O motor novo da Apple não abriu. Confira a internet, que só é usada para baixar o idioma, ou escolha outro modelo nos Ajustes do app.\n\n\(error.localizedDescription)")
+        }
+    }
+
+    private func prepareModern() async throws {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            let recognizer = modern as? NewAppleTranscriber ?? NewAppleTranscriber()
+            recognizer.words = vocabulary.words
+            connect(recognizer)
+            try await recognizer.prepare { [weak self] fraction in
+                guard let self, self.loadedModel == .appleNew else { return }
+                self.phase = .downloading(fraction)
+            }
+            modern = recognizer
+            engineDetail = recognizer.detail
+            return
+        }
+        #endif
+        throw CocoaError(.featureUnsupported)
     }
 
     // MARK: Escuta
@@ -244,6 +286,7 @@ final class TranscriptionStore {
         do {
             segmenter = SpeechSegmenter()
             _ = microphone.drain()
+            microphone.onBuffer = live.receiver
             live.start()
             guard live.isRunning || !usesApple else { return failApple() }
             try microphone.start()
@@ -308,9 +351,12 @@ final class TranscriptionStore {
     }
 
     private func failApple() {
+        let isNew = loadedModel == .appleNew
         pause()
         loadedModel = nil // para "Tentar de novo" funcionar
-        phase = .failed("O reconhecimento da Apple não está disponível. Libere o Reconhecimento de Fala em Ajustes > Transcreve e ative o Ditado em português em Ajustes > Geral > Teclado. Ou escolha outro modelo nos Ajustes do app.")
+        phase = .failed(isNew
+            ? "O motor novo da Apple parou de responder. Tente de novo ou escolha outro modelo nos Ajustes do app."
+            : "O reconhecimento da Apple não está disponível. Libere o Reconhecimento de Fala em Ajustes > Transcreve e ative o Ditado em português em Ajustes > Geral > Teclado. Ou escolha outro modelo nos Ajustes do app.")
     }
 
     private func collectAudio() {
@@ -433,7 +479,8 @@ final class TranscriptionStore {
                     samples: samples,
                     voiceStart: voiceStart,
                     voiceEnd: segmenter.mayBeSplit(samples) ? nil : Date(timeIntervalSinceNow: -silence),
-                    appleID: usesApple ? live.handOverUtterance() : nil
+                    appleID: usesApple ? live.handOverUtterance() : nil,
+                    recognizer: usesApple ? live : nil
                 ))
                 voiceStart = nil
                 drafts.append(partial)
@@ -478,7 +525,7 @@ final class TranscriptionStore {
     /// O Whisper gasta quase o mesmo tempo com 2 ou com 25 segundos de áudio.
     /// Se as falas acumularam, junta várias numa vez só para alcançar a conversa.
     private func transcribeNext() async {
-        if usesApple { return await finishWithApple(queue.removeFirst()) }
+        if queue[0].recognizer != nil { return await finishWithApple(queue.removeFirst()) }
         let count = SpeechSegmenter.batchCount(of: queue.map(\.samples.count))
         var batch = Array(queue.prefix(count))
         queue.removeFirst(count)
@@ -507,7 +554,7 @@ final class TranscriptionStore {
         workingSince = utterance.voiceEnd
         defer { workingSince = nil }
         var text = ""
-        if let id = utterance.appleID { text = await live.finalText(of: id) }
+        if let id = utterance.appleID, let recognizer = utterance.recognizer { text = await recognizer.finalText(of: id) }
         // Se o iPhone falhou no fim, vale o que a pessoa já leu na tela.
         text = vocabulary.corrected(text)
         if text.isEmpty { text = drafts.first ?? "" }

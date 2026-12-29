@@ -61,7 +61,7 @@ struct SettingsView: View {
                         LabeledContent("Texto ao vivo", value: store.isInstant ? "Imediato" : "Mais lento")
                     } footer: {
                         Text(store.isInstant
-                            ? (modelID == SpeechModel.apple.rawValue
+                            ? (SpeechModel(rawValue: modelID)?.isApple == true
                                 ? "As palavras aparecem na hora, sem a correção do Whisper. Tudo no próprio iPhone."
                                 : "As palavras aparecem na hora e são corrigidas logo depois. Tudo no próprio iPhone.")
                             : "Para as palavras aparecerem na hora, ative o Ditado em português em Ajustes > Geral > Teclado e libere o Reconhecimento de Fala para o Transcreve.")
@@ -76,7 +76,7 @@ struct SettingsView: View {
                     } header: {
                         Text("Modelo de voz")
                     } footer: {
-                        Text("Os modelos do Whisper corrigem o texto e podem exigir um download. O da Apple não baixa nada pelo app e deve esquentar menos, mas pode errar mais. Use-o se o iPhone esquentar.")
+                        Text("Os do Whisper corrigem o texto e gastam mais. Os da Apple devem esquentar menos. O novo pode baixar o português uma vez. Todos funcionam no próprio iPhone.")
                     }
                     .listRowBackground(Brand.surface)
                     speedSection

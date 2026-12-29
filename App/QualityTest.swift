@@ -137,7 +137,7 @@ final class QualityTest {
         sampling.cancel()
         feeding?.cancel()
         samples.append(DeviceMeter.sample(since: began, previous: nil).sample(cpu: samples.last?.cpu ?? 0))
-        return ([title] + describe(model, results: results, invented: invented, speed: store.speed, source: options.source))
+        return ([title] + describe(model, results: results, invented: invented, speed: store.speed, source: options.source, engineDetail: store.engineDetail))
             .joined(separator: "\n")
     }
 
@@ -221,7 +221,8 @@ final class QualityTest {
     }
 
     private func describe(
-        _ model: SpeechModel, results: [PhraseResult], invented: [String], speed: SpeedMeter, source: Source
+        _ model: SpeechModel, results: [PhraseResult], invented: [String], speed: SpeedMeter, source: Source,
+        engineDetail: String
     ) -> [String] {
         let total = results.reduce(0) { $0 + QualityScore.words($1.expected).count }
         let wrong = results.reduce(0) { $0 + QualityScore.errors(expected: $1.expected, got: $1.got) }
@@ -242,7 +243,8 @@ final class QualityTest {
         if let first = samples.first?.battery, let last = samples.last?.battery, first >= 0 {
             lines.append("Bateria: de \(Int(first * 100))% para \(Int(last * 100))%")
         }
-        if model == .apple { lines.append("O trabalho da Apple roda fora do app, então compare pela temperatura e pela bateria.") }
+        if model == .appleNew { lines.append("Motor: \(engineDetail)") }
+        if model.isApple { lines.append("O trabalho da Apple roda fora do app, então compare pela temperatura e pela bateria.") }
         if source == .synthetic {
             lines.append("Texto inventado com sopro: " + (invented.isEmpty ? "nenhum" : invented.joined(separator: " | ")))
         }
