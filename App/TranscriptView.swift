@@ -21,6 +21,7 @@ struct TranscriptView: View {
     @State private var player = VoicePlayer()
     @State private var showsExport = false
     @State private var followsText = true
+    @State private var touch = LastTouch()
 
     private var model: SpeechModel { SpeechModel(rawValue: modelID) ?? .recommended }
     private var isListening: Bool { store.phase == .listening }
@@ -252,6 +253,17 @@ struct TranscriptView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
+                .onGeometryChange(for: Bool.self) { content in
+                    // Longe é ter mais de um terço da tela escondido embaixo.
+                    let visible = content.bounds(of: .scrollView)?.height ?? 0
+                    return content.frame(in: .scrollView).maxY - visible > max(visible / 3, 120)
+                } action: { isFar in
+                    if !isFar {
+                        followsText = true
+                    } else if touch.isRecent(within: 4) { // só se foi a pessoa, não o texto novo
+                        followsText = false
+                    }
+                }
             }
             // O texto some aos poucos embaixo do topo, sem corte seco.
             .mask {
@@ -260,8 +272,8 @@ struct TranscriptView: View {
                     Color.black
                 }
             }
-            // Arrastar para reler desliga a rolagem automática.
-            .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in followsText = false })
+            // Enquanto a pessoa arrasta, o texto novo não puxa a tela.
+            .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in touch.date = Date() })
             .onAppear { proxy.scrollTo("fim", anchor: .bottom) }
             // A área muda com o teclado e com a tela dividida.
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in
@@ -276,19 +288,27 @@ struct TranscriptView: View {
             }
             .onChange(of: store.lines) { scrollToEnd(proxy) }
             .onChange(of: store.liveText) { scrollToEnd(proxy) }
-            .overlay(alignment: .bottom) {
+            .overlay(alignment: .bottomTrailing) {
                 if !followsText {
                     Button {
                         followsText = true
+                        touch.date = .distantPast
                         scrollToEnd(proxy)
                     } label: {
-                        Label("Ir para o final", systemImage: "arrow.down")
+                        Image(systemName: "arrow.down")
+                            .font(.title3.weight(.semibold))
+                            .frame(width: 48, height: 48)
+                            .contentShape(Circle())
                     }
-                    .buttonStyle(.brand(.text))
-                    .fixedSize()
-                    .padding(.bottom, 8)
+                    .buttonStyle(.plain)
+                    .glass(in: Circle(), isInteractive: true)
+                    .padding(.trailing, 16)
+                    .padding(.bottom, 12)
+                    .accessibilityLabel("Ir para o final")
+                    .transition(.opacity)
                 }
             }
+            .animation(.easeInOut(duration: 0.2), value: followsText)
         }
     }
 
@@ -300,6 +320,16 @@ struct TranscriptView: View {
     /// Sobe devagar, para o olho não perder a linha.
     private func scrollToEnd(_ proxy: ScrollViewProxy) {
         guard followsText else { return }
+        if touch.isRecent(within: 1.5) {
+            guard !touch.isWaiting else { return }
+            touch.isWaiting = true
+            Task {
+                try? await Task.sleep(for: .seconds(1.6))
+                touch.isWaiting = false
+                scrollToEnd(proxy)
+            }
+            return
+        }
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.6)) { proxy.scrollTo("fim", anchor: .bottom) }
     }
 
@@ -359,6 +389,15 @@ struct TranscriptView: View {
         .padding(.horizontal)
         .padding(.vertical, 10)
     }
+}
+
+/// Última vez que a pessoa arrastou a conversa. Não redesenha a tela ao mudar.
+@MainActor
+private final class LastTouch {
+    var date = Date.distantPast
+    var isWaiting = false
+
+    func isRecent(within seconds: Double) -> Bool { Date().timeIntervalSince(date) < seconds }
 }
 
 /// Uma fala pronta. A mais recente tem a marca azul e fica mais forte.
