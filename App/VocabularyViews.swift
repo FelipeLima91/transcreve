@@ -7,7 +7,6 @@ struct WordsView: View {
     @FocusState private var isTyping: Bool
 
     var body: some View {
-        @Bindable var store = store
         Form {
             Section {
                 HStack {
@@ -55,7 +54,6 @@ struct CorrectionsView: View {
     private var canAdd: Bool { !wrong.isBlank && !right.isBlank }
 
     var body: some View {
-        @Bindable var store = store
         Form {
             Section {
                 TextField("Quando escrever", text: $wrong)
@@ -124,7 +122,12 @@ struct DocumentView: View {
         guard let url = Bundle.main.url(forResource: file, withExtension: "txt"),
               let text = try? String(contentsOf: url, encoding: .utf8)
         else { return ["Não foi possível abrir este texto."] }
-        return text.components(separatedBy: "\n\n")
+        // As licenças vêm com linhas curtas, que quebrariam no meio da frase.
+        return text.components(separatedBy: "\n\n").map { paragraph in
+            paragraph.split(separator: "\n")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .joined(separator: " ")
+        }
     }
 
     var body: some View {
