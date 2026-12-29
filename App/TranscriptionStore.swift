@@ -94,7 +94,10 @@ final class TranscriptionStore {
     @ObservationIgnored private let classic = LiveTranscriber()
     /// Motor novo da Apple, criado só quando a pessoa o escolhe.
     @ObservationIgnored private var modern: (any FinalRecognizer)?
-    private var live: any AppleRecognizer { usesApple ? modern ?? classic : classic }
+    private var live: any AppleRecognizer {
+        if usesApple, let modern { return modern }
+        return classic
+    }
     /// Qual motor da Apple está em uso, para o relatório do teste.
     @ObservationIgnored private(set) var engineDetail = ""
     @ObservationIgnored private var segmenter = SpeechSegmenter()
