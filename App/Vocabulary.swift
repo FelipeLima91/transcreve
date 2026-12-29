@@ -19,6 +19,13 @@ struct Vocabulary: Codable, Equatable {
     /// Texto entregue ao modelo antes da fala, para ele acertar os nomes.
     var hint: String? { words.isEmpty ? nil : words.joined(separator: ", ") + "." }
 
+    /// Só trata como repetição da dica quando há uma lista de palavras;
+    /// com uma palavra só, a pessoa pode realmente tê-la dito.
+    static func isEcho(_ text: String, of hint: String) -> Bool {
+        let list = hint.hasSuffix(".") ? String(hint.dropLast()) : hint
+        return list.contains(", ") && text.localizedCaseInsensitiveContains(list)
+    }
+
     mutating func addWord(_ text: String) {
         let word = Self.clean(text)
         guard !word.isEmpty, canAddWord, !words.contains(where: { Self.isSame($0, word) }) else { return }

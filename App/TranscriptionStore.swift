@@ -339,6 +339,7 @@ final class TranscriptionStore {
         lines = []
         partial = ""
         drafts = drafts.map { _ in "" }
+        if phase == .listening, live.isRunning { live.discardCurrentUtterance() }
         save()
     }
 
@@ -526,6 +527,7 @@ final class TranscriptionStore {
     /// Se as falas acumularam, junta várias numa vez só para alcançar a conversa.
     private func transcribeNext() async {
         if queue[0].recognizer != nil { return await finishWithApple(queue.removeFirst()) }
+        let conversation = clearings
         let count = SpeechSegmenter.batchCount(of: queue.map(\.samples.count))
         var batch = Array(queue.prefix(count))
         queue.removeFirst(count)
@@ -542,7 +544,7 @@ final class TranscriptionStore {
                 show(sound: reading.soundName)
             }
         }
-        await transcribeFinal(batch, hasClearVoice: hasClearVoice)
+        await transcribeFinal(batch, hasClearVoice: hasClearVoice, conversation: conversation)
         workingSince = nil
     }
 
@@ -572,7 +574,7 @@ final class TranscriptionStore {
         if reading.isNoise { show(sound: reading.soundName) }
     }
 
-    private func transcribeFinal(_ batch: [PendingUtterance], hasClearVoice: Bool) async {
+    private func transcribeFinal(_ batch: [PendingUtterance], hasClearVoice: Bool, conversation: Int) async {
         let samples = batch.flatMap(\.samples)
         let round = measuring
         let started = Date()
@@ -593,6 +595,7 @@ final class TranscriptionStore {
         let draft = drafts.prefix(batch.count).filter { !$0.isEmpty }.joined(separator: " ")
         drafts.removeFirst(min(batch.count, drafts.count))
         isWriting = !queue.isEmpty
+        guard conversation == clearings else { return }
         if let output, !output.text.isEmpty {
             lines.append(TranscriptLine(text: vocabulary.corrected(output.text), isUncertain: output.isUncertain))
             if round == measuring { record(batch, started: started) }

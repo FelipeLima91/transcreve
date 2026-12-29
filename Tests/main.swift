@@ -106,6 +106,9 @@ check(["Hum.", "Sim.", "Não.", "Oi!", ""].allSatisfy { !GhostText.isSuspicious(
 
 var vocabulary = Vocabulary()
 check(vocabulary.hint == nil && vocabulary.corrected("oi") == "oi", "vocabulário vazio não muda nada")
+check(!Vocabulary.isEcho("Fica na rua Aurora.", of: "Aurora."), "dica com uma palavra não é descartada")
+check(Vocabulary.isEcho("Aurora, Dra. Helena.", of: "Aurora, Dra. Helena."), "dica repetida com várias palavras é detectada")
+check(!Vocabulary.isEcho("Fica na rua Aurora.", of: "Aurora, Dra. Helena."), "frase com uma palavra da lista não é repetição")
 vocabulary.addCorrection(wrong: "elena", right: "Helena")
 vocabulary.addCorrection(wrong: "são", right: "são")
 vocabulary.addCorrection(wrong: "ana", right: "Anna")

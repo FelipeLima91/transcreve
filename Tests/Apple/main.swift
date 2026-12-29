@@ -24,12 +24,13 @@ func load(_ url: URL) throws -> [Float] {
 
 // Variações do motor: perto, raro, solto e log, separados por vírgula.
 let variants = CommandLine.arguments.dropFirst(3).first?.split(separator: ",") ?? []
-NewAppleTranscriber.tuning.allowsDictation = true
-NewAppleTranscriber.tuning.isFarField = !variants.contains("perto")
-NewAppleTranscriber.tuning.finalizesOften = !variants.contains("raro")
-NewAppleTranscriber.tuning.forcesEnd = !variants.contains("solto")
-if variants.contains("log") { NewAppleTranscriber.tuning.log = { print("       . \($0)") } }
-let recognizer = NewAppleTranscriber()
+var tuning = NewAppleTranscriber.Tuning()
+tuning.allowsDictation = true
+tuning.isFarField = !variants.contains("perto")
+tuning.finalizesOften = !variants.contains("raro")
+tuning.forcesEnd = !variants.contains("solto")
+if variants.contains("log") { tuning.log = { print("       . \($0)") } }
+let recognizer = NewAppleTranscriber(tuning: tuning)
 do {
     try await recognizer.prepare { _ in }
 } catch {

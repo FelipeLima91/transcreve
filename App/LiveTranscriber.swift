@@ -85,6 +85,10 @@ final class LiveTranscriber: AppleRecognizer {
         return id
     }
 
+    func discardCurrentUtterance() {
+        beginUtterance()
+    }
+
     func finalText(of id: Int) async -> String {
         let limit = Date(timeIntervalSinceNow: 2)
         while closing[id]?.hasEnded == false, Date() < limit {

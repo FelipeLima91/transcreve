@@ -93,7 +93,7 @@ final class SpeechEngine: @unchecked Sendable {
         if let hint, let tokens = whisper.tokenizer?.encode(text: " " + hint) {
             let output = try await transcribe(samples, retries: retries, prompt: tokens)
             // Com a dica o modelo às vezes se cala ou só repete a lista.
-            if !output.text.isEmpty, !output.text.localizedCaseInsensitiveContains(String(hint.dropLast())) {
+            if !output.text.isEmpty, !Vocabulary.isEcho(output.text, of: hint) {
                 return output
             }
         }

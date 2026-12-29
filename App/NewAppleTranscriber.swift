@@ -16,6 +16,8 @@ protocol AppleRecognizer: AnyObject {
     func beginUtterance()
     /// Fecha a fala atual e abre a próxima. O texto sai em `finalText(of:)`.
     func handOverUtterance() -> Int?
+    /// Descarta o rascunho da fala atual sem encerrar falas anteriores da fila.
+    func discardCurrentUtterance()
     func finalText(of id: Int) async -> String
 }
 
@@ -41,7 +43,7 @@ final class NewAppleTranscriber: AppleRecognizer {
         var log: ((String) -> Void)?
     }
 
-    static var tuning = Tuning()
+    private let tuning: Tuning
 
     fileprivate enum Kind {
         case speech(Locale), dictation(Locale)
@@ -62,6 +64,10 @@ final class NewAppleTranscriber: AppleRecognizer {
     private var startedAt = Date()
     private var quickFailures = 0
 
+    init(tuning: Tuning = Tuning()) {
+        self.tuning = tuning
+    }
+
     var receiver: @Sendable (AVAudioPCMBuffer) -> Void {
         let input = input
         return { input.append($0) }
@@ -75,13 +81,13 @@ final class NewAppleTranscriber: AppleRecognizer {
         if SpeechTranscriber.isAvailable, let locale = await SpeechTranscriber.supportedLocale(equivalentTo: portuguese) {
             chosen = .speech(locale)
             detail = "SpeechTranscriber, \(locale.identifier)"
-        } else if Self.tuning.allowsDictation, let locale = await DictationTranscriber.supportedLocale(equivalentTo: portuguese) {
+        } else if tuning.allowsDictation, let locale = await DictationTranscriber.supportedLocale(equivalentTo: portuguese) {
             chosen = .dictation(locale)
             detail = "DictationTranscriber, \(locale.identifier)"
         } else {
             throw NotSupported()
         }
-        let module = Session.Module(chosen).any
+        let module = Session.Module(chosen, tuning: tuning).any
         if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
             let progress = request.progress
             let watching = Task { @MainActor in
@@ -121,6 +127,11 @@ final class NewAppleTranscriber: AppleRecognizer {
         return nextID
     }
 
+    func discardCurrentUtterance() {
+        guard isRunning, let session else { return }
+        session.discardCurrent(upTo: input.seconds)
+    }
+
     func finalText(of id: Int) async -> String {
         guard let session = closing[id] else { return "" }
         let limit = Date(timeIntervalSinceNow: 3)
@@ -132,7 +143,7 @@ final class NewAppleTranscriber: AppleRecognizer {
     private func open() {
         guard let kind, let format else { return }
         let (stream, continuation) = AsyncStream.makeStream(of: AnalyzerInput.self)
-        let new = Session(kind: kind, words: words)
+        let new = Session(kind: kind, words: words, tuning: tuning)
         new.onText = { [weak self, weak new] text in
             guard let self, self.isRunning, self.session === new else { return }
             self.onText?(text)
@@ -161,8 +172,7 @@ private final class Session {
     enum Module {
         case speech(SpeechTranscriber), dictation(DictationTranscriber)
 
-        @MainActor
-        init(_ kind: NewAppleTranscriber.Kind) {
+        init(_ kind: NewAppleTranscriber.Kind, tuning: NewAppleTranscriber.Tuning) {
             switch kind {
             case .speech(let locale):
                 self = .speech(SpeechTranscriber(
@@ -171,8 +181,8 @@ private final class Session {
                 ))
             case .dictation(let locale):
                 self = .dictation(DictationTranscriber(
-                    locale: locale, contentHints: NewAppleTranscriber.tuning.isFarField ? [.farField] : [], transcriptionOptions: [.punctuation],
-                    reportingOptions: NewAppleTranscriber.tuning.finalizesOften ? [.volatileResults, .frequentFinalization] : [.volatileResults],
+                    locale: locale, contentHints: tuning.isFarField ? [.farField] : [], transcriptionOptions: [.punctuation],
+                    reportingOptions: tuning.finalizesOften ? [.volatileResults, .frequentFinalization] : [.volatileResults],
                     attributeOptions: []
                 ))
             }
@@ -207,18 +217,20 @@ private final class Session {
     private let module: Module
     private let analyzer: SpeechAnalyzer
     private let words: [String]
+    private let tuning: NewAppleTranscriber.Tuning
     private var pieces = [Piece()]
     /// Até aqui o texto já foi entregue. Resultado atrasado não entra na próxima fala.
     private var takenUntil = 0.0
     private var starting: Task<Void, Never>?
 
-    init(kind: NewAppleTranscriber.Kind, words: [String]) {
-        module = Module(kind)
+    init(kind: NewAppleTranscriber.Kind, words: [String], tuning: NewAppleTranscriber.Tuning) {
+        module = Module(kind, tuning: tuning)
         analyzer = SpeechAnalyzer(
             modules: [module.any],
             options: SpeechAnalyzer.Options(priority: .userInitiated, modelRetention: .processLifetime)
         )
         self.words = words
+        self.tuning = tuning
     }
 
     func start(_ stream: AsyncStream<AnalyzerInput>) {
@@ -242,14 +254,21 @@ private final class Session {
         pieces[pieces.count - 1].id = id
         pieces[pieces.count - 1].end = seconds
         pieces.append(Piece())
-        NewAppleTranscriber.tuning.log?("corte em \(seconds)")
+        tuning.log?("corte em \(seconds)")
         Task {
             await starting?.value
-            if NewAppleTranscriber.tuning.forcesEnd { try? await analyzer.finalize(through: CMTime(seconds: seconds, preferredTimescale: 16_000)) }
+            if tuning.forcesEnd { try? await analyzer.finalize(through: CMTime(seconds: seconds, preferredTimescale: 16_000)) }
             // O resultado chega por outro caminho, um instante depois.
             try? await Task.sleep(for: .milliseconds(150))
             if let index = pieces.firstIndex(where: { $0.id == id }) { pieces[index].hasEnded = true }
         }
+    }
+
+    /// Descarta apenas a fala aberta agora, preservando as que já estão na fila.
+    func discardCurrent(upTo seconds: Double) {
+        pieces[pieces.count - 1].end = seconds
+        pieces[pieces.count - 1].hasEnded = true
+        pieces.append(Piece())
     }
 
     func finish() {
@@ -265,6 +284,7 @@ private final class Session {
         guard let index = pieces.firstIndex(where: { $0.id == id }) else { return "" }
         let piece = pieces.remove(at: index)
         takenUntil = max(takenUntil, piece.end)
+        pieces.removeAll { $0.id == nil && $0.hasEnded && $0.end <= takenUntil }
         return piece.text
     }
 
@@ -287,9 +307,10 @@ private final class Session {
     }
 
     private func receive(_ text: String, isFinal: Bool, in range: CMTimeRange) {
+        guard range.isValid, range.start.isNumeric, range.end.isNumeric else { return }
         // O trecho pode começar um pouco antes do corte, então vale o meio dele.
         let middle = (range.start.seconds + range.end.seconds) / 2
-        NewAppleTranscriber.tuning.log?("\(isFinal ? "FINAL" : "palpite") \(range.start.seconds) a \(range.end.seconds): \(text)")
+        tuning.log?("\(isFinal ? "FINAL" : "palpite") \(range.start.seconds) a \(range.end.seconds): \(text)")
         guard middle >= takenUntil, let index = pieces.firstIndex(where: { middle < $0.end }) else { return }
         if isFinal {
             pieces[index].final += " " + text.trimmingCharacters(in: .whitespacesAndNewlines)
