@@ -176,12 +176,12 @@ swiftc App/SpeechSegmenter.swift App/SpeedMeter.swift \
   Tests/main.swift -o /tmp/testes && /tmp/testes
 ```
 
-No GitHub Actions há três workflows:
+No GitHub Actions há dois workflows:
 
 - **Compilar app iPhone:** a cada push, roda os testes, inclusive o de voz com barulho, compila o app e guarda um IPA sem assinatura.
 - **Fotografar telas:** iniciado à mão, abre o app no simulador e guarda uma foto de cada tela.
 
-- **Testar transcrição:** iniciado à mão, roda o teste automático do app no simulador, com o modelo Base, e mostra o relatório.
+O segundo também roda o teste automático do app no simulador, com o modelo Base, e mostra o relatório.
 
 ### Teste de qualidade no iPhone
 

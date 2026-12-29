@@ -88,3 +88,62 @@ jobs:
           name: telas
           path: telas
           if-no-files-found: error
+
+  transcricao:
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Idiomas dos motores novos da Apple
+        continue-on-error: true
+        run: |
+          swiftc -parse-as-library Scripts/idiomas-apple.swift -o /tmp/idiomas
+          /tmp/idiomas
+
+      - name: Compilar para o simulador
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project Transcreve.xcodeproj \
+            -scheme Transcreve \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      # O simulador não tem o reconhecimento da Apple, e o modelo grande é
+      # pesado demais para ele. Isto confere o teste em si, com o modelo Base.
+      - name: Rodar o teste automático
+        run: |
+          set -euo pipefail
+          id=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          phones = [d for r in sorted(runtimes) if "iOS" in r for d in runtimes[r] if d["name"].startswith("iPhone")]
+          print(phones[-1]["udid"])')
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b
+          app=br.com.transcreve.app
+          xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Transcreve.app
+          xcrun simctl privacy "$id" grant microphone $app
+          xcrun simctl launch "$id" $app -autoteste YES -modelo openai_whisper-base
+          arquivo="$(xcrun simctl get_app_container "$id" $app data)/tmp/Teste do Transcreve.txt"
+          for _ in $(seq 150); do
+            [ -s "$arquivo" ] && break
+            sleep 10
+          done
+          xcrun simctl io "$id" screenshot tela.png
+          cat "$arquivo"
+          cp "$arquivo" relatorio.txt
+          grep -q "Palavras certas" relatorio.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: transcricao
+          path: |
+            relatorio.txt
+            tela.png
