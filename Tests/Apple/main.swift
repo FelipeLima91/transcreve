@@ -22,6 +22,12 @@ func load(_ url: URL) throws -> [Float] {
     return Array(UnsafeBufferPointer(start: output.floatChannelData![0], count: Int(output.frameLength)))
 }
 
+// Variações do motor: perto, raro, solto e log, separados por vírgula.
+let variants = CommandLine.arguments.dropFirst(3).first?.split(separator: ",") ?? []
+NewAppleTranscriber.tuning.isFarField = !variants.contains("perto")
+NewAppleTranscriber.tuning.finalizesOften = !variants.contains("raro")
+NewAppleTranscriber.tuning.forcesEnd = !variants.contains("solto")
+if variants.contains("log") { NewAppleTranscriber.tuning.log = { print("       . \($0)") } }
 let recognizer = NewAppleTranscriber()
 do {
     try await recognizer.prepare { _ in }

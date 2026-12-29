@@ -30,6 +30,17 @@ final class NewAppleTranscriber: AppleRecognizer {
     }
 
     /// O SpeechTranscriber é o melhor, mas tem menos idiomas e aparelhos.
+    /// Ajustes do motor, trocados só pelo teste em Tests/Apple.
+    struct Tuning {
+        var isFarField = true
+        var finalizesOften = true
+        /// Pede as últimas palavras assim que a fala termina.
+        var forcesEnd = true
+        var log: ((String) -> Void)?
+    }
+
+    static var tuning = Tuning()
+
     fileprivate enum Kind {
         case speech(Locale), dictation(Locale)
     }
@@ -157,8 +168,9 @@ private final class Session {
                 ))
             case .dictation(let locale):
                 self = .dictation(DictationTranscriber(
-                    locale: locale, contentHints: [.farField], transcriptionOptions: [.punctuation],
-                    reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: []
+                    locale: locale, contentHints: NewAppleTranscriber.tuning.isFarField ? [.farField] : [], transcriptionOptions: [.punctuation],
+                    reportingOptions: NewAppleTranscriber.tuning.finalizesOften ? [.volatileResults, .frequentFinalization] : [.volatileResults],
+                    attributeOptions: []
                 ))
             }
         }
@@ -227,9 +239,10 @@ private final class Session {
         pieces[pieces.count - 1].id = id
         pieces[pieces.count - 1].end = seconds
         pieces.append(Piece())
+        NewAppleTranscriber.tuning.log?("corte em \(seconds)")
         Task {
             await starting?.value
-            try? await analyzer.finalize(through: CMTime(seconds: seconds, preferredTimescale: 16_000))
+            if NewAppleTranscriber.tuning.forcesEnd { try? await analyzer.finalize(through: CMTime(seconds: seconds, preferredTimescale: 16_000)) }
             // O resultado chega por outro caminho, um instante depois.
             try? await Task.sleep(for: .milliseconds(150))
             if let index = pieces.firstIndex(where: { $0.id == id }) { pieces[index].hasEnded = true }
@@ -257,11 +270,11 @@ private final class Session {
             switch module {
             case .speech(let transcriber):
                 for try await result in transcriber.results {
-                    receive(String(result.text.characters), isFinal: result.isFinal, from: result.range.start.seconds)
+                    receive(String(result.text.characters), isFinal: result.isFinal, in: result.range)
                 }
             case .dictation(let transcriber):
                 for try await result in transcriber.results {
-                    receive(String(result.text.characters), isFinal: result.isFinal, from: result.range.start.seconds)
+                    receive(String(result.text.characters), isFinal: result.isFinal, in: result.range)
                 }
             }
             end(hasFailed: false)
@@ -270,8 +283,11 @@ private final class Session {
         }
     }
 
-    private func receive(_ text: String, isFinal: Bool, from start: Double) {
-        guard start >= takenUntil, let index = pieces.firstIndex(where: { start < $0.end }) else { return }
+    private func receive(_ text: String, isFinal: Bool, in range: CMTimeRange) {
+        // O trecho pode começar um pouco antes do corte, então vale o meio dele.
+        let middle = (range.start.seconds + range.end.seconds) / 2
+        NewAppleTranscriber.tuning.log?("\(isFinal ? "FINAL" : "palpite") \(range.start.seconds) a \(range.end.seconds): \(text)")
+        guard middle >= takenUntil, let index = pieces.firstIndex(where: { middle < $0.end }) else { return }
         if isFinal {
             pieces[index].final += " " + text.trimmingCharacters(in: .whitespacesAndNewlines)
             pieces[index].draft = ""

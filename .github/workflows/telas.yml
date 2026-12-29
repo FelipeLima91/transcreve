@@ -2,12 +2,18 @@ name: Fotografar telas
 
 on:
   workflow_dispatch:
+    inputs:
+      so_motor:
+        description: Só testar o motor novo da Apple
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   telas:
+    if: ${{ !inputs.so_motor }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -90,6 +96,7 @@ jobs:
           if-no-files-found: error
 
   transcricao:
+    if: ${{ !inputs.so_motor }}
     runs-on: macos-26
     timeout-minutes: 50
     steps:
@@ -160,4 +167,9 @@ jobs:
           done < App/FrasesTeste.txt
           swiftc -swift-version 5 App/NewAppleTranscriber.swift App/QualityScore.swift \
             App/SpeechSegmenter.swift Tests/Apple/main.swift -o /tmp/apple
-          /tmp/apple App/FrasesTeste.txt "$RUNNER_TEMP"
+          testar() { /tmp/apple App/FrasesTeste.txt "$RUNNER_TEMP" "$1" > "/tmp/$1.txt" 2>&1 || true; }
+          testar log & testar log,perto & wait
+          testar log,raro & testar log,solto & wait
+          testar log,raro,solto,perto & testar log,raro,perto & wait
+          for f in /tmp/log*.txt; do echo "=== $f"; cat "$f"; done
+          grep -H "Palavras certas" /tmp/log*.txt
