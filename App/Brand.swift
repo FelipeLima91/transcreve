@@ -4,7 +4,6 @@ import SwiftUI
 enum Brand {
     static let background = color(light: 0xFFFFFF, dark: 0x0B0618)
     static let surface = color(light: 0xF1EEF8, dark: 0x1D1430)
-    static let outline = color(light: 0xCFC7E0, dark: 0x4A3F63)
     static let secondaryText = color(light: 0x5A5270, dark: 0xB9B0CC)
     /// Falas anteriores, um pouco atrás da mais recente.
     static let olderText = color(light: 0x3B3450, dark: 0xD5CFE3)
@@ -34,6 +33,27 @@ enum Brand {
     }
 }
 
+extension View {
+    /// Vidro nativo do iOS 26. Nos anteriores, o material translúcido do
+    /// sistema. Nunca contorno: a forma vem do fundo.
+    @ViewBuilder
+    func glass(in shape: some Shape, isInteractive: Bool = false) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            glassEffect(.regular.interactive(isInteractive), in: shape)
+        } else {
+            materialBackground(in: shape)
+        }
+        #else
+        materialBackground(in: shape)
+        #endif
+    }
+
+    private func materialBackground(in shape: some Shape) -> some View {
+        background(Color.primary.opacity(0.08), in: shape).background(.regularMaterial, in: shape)
+    }
+}
+
 /// Botão grande, fácil de achar e de acertar com o dedo.
 struct BrandButtonStyle: ButtonStyle {
     enum Kind { case sound, text, quiet }
@@ -52,10 +72,7 @@ struct BrandButtonStyle: ButtonStyle {
             .foregroundStyle(isEnabled ? foreground : Brand.secondaryText)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: verticalSizeClass == .compact ? 46 : 60)
-            .background(isEnabled ? fill : Brand.surface, in: Capsule())
-            .overlay {
-                if kind == .quiet || !isEnabled { Capsule().strokeBorder(Brand.outline, lineWidth: 2) }
-            }
+            .background(isEnabled ? fill : Color.primary.opacity(0.08), in: Capsule())
             .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
@@ -66,7 +83,7 @@ struct BrandButtonStyle: ButtonStyle {
         switch kind {
         case .sound: Brand.sound
         case .text: Brand.text
-        case .quiet: Brand.surface
+        case .quiet: Color.primary.opacity(0.14)
         }
     }
 }

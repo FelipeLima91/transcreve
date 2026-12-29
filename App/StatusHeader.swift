@@ -91,8 +91,7 @@ struct StatusHeader<Actions: View>: View {
             Spacer(minLength: 0)
             HStack(spacing: 0) { actions }
                 .padding(.horizontal, 4)
-                .background(Color.primary.opacity(0.11), in: Capsule())
-                .overlay { Capsule().strokeBorder(Color.primary.opacity(0.18), lineWidth: 1) }
+                .glass(in: Capsule(), isInteractive: true)
         }
         // Letra maior que isso cortaria o estado, que precisa caber inteiro.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)

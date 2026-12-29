@@ -125,24 +125,22 @@ private struct RGB {
     }
 }
 
-/// Três bolinhas em sequência: o som chegou e o texto está a caminho.
+/// Três pontinhos que acendem em sequência, como no iMessage: ainda vem texto.
 struct ThinkingDots: View {
     let size: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let colors = [RGB(red: 0.44, green: 0.69, blue: 1), RGB(red: 0.69, green: 0.42, blue: 1), RGB(red: 1, green: 0.31, blue: 0.58)]
-
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
-            HStack(spacing: size * 0.22) {
-                ForEach(colors.indices, id: \.self) { index in
-                    let lift = reduceMotion ? 0.5 : max(0, sin(time * 5.2 - Double(index) * 0.9))
+            HStack(spacing: size * 0.18) {
+                ForEach(0..<3, id: \.self) { index in
+                    let light = reduceMotion ? 1 : 0.5 + 0.5 * sin(time * 5 - Double(index) * 1.1)
                     Circle()
-                        .fill(colors[index].color(0.45 + 0.55 * lift))
+                        .fill(Brand.mix)
                         .frame(width: size * 0.3, height: size * 0.3)
-                        .scaleEffect(0.75 + 0.4 * lift)
-                        .offset(y: -size * 0.2 * lift)
+                        .opacity(0.35 + 0.65 * light)
+                        .scaleEffect(0.88 + 0.12 * light)
                 }
             }
         }

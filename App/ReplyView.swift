@@ -189,7 +189,7 @@ struct ReplyView: View {
                 .font(.title3.weight(.semibold))
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .frame(width: 48, height: 48)
-                .background(Brand.background, in: Circle())
+                .glass(in: Circle(), isInteractive: true)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

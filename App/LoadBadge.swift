@@ -1,15 +1,12 @@
 import SwiftUI
 
 extension View {
-    /// Cartão de aviso no padrão do iOS: fundo neutro e cor só no símbolo.
+    /// Cartão de aviso no padrão do iOS: vidro neutro e cor só no símbolo.
     func bannerStyle() -> some View {
         padding(.horizontal, 16)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Brand.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Brand.outline, lineWidth: 1)
-            }
+            .glass(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .padding(.horizontal)
             .padding(.bottom, 8)
             .transition(.move(edge: .top).combined(with: .opacity))
@@ -44,7 +41,7 @@ struct LoadBadge: View {
                         .frame(minWidth: 30)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(message.title).font(.headline)
-                        Text(message.detail).font(.subheadline).foregroundStyle(Brand.secondaryText)
+                        Text(message.detail).font(.subheadline).foregroundStyle(Color.primary.opacity(0.8))
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")

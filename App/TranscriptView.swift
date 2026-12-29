@@ -230,10 +230,13 @@ struct TranscriptView: View {
                         )
                     }
                     if let pendingText {
-                        HStack(spacing: fontSize * 0.4) {
-                            // Somem assim que as primeiras palavras chegam.
-                            if store.liveText.isEmpty { ThinkingDots(size: fontSize) }
+                        // Os pontinhos ficam até a fala terminar de virar texto.
+                        let layout = store.liveText.isEmpty
+                            ? AnyLayout(HStackLayout(spacing: fontSize * 0.4))
+                            : AnyLayout(VStackLayout(alignment: .leading, spacing: fontSize * 0.35))
+                        layout {
                             Text(pendingText)
+                            ThinkingDots(size: fontSize)
                         }
                             .font(.system(size: fontSize, weight: .medium))
                             .foregroundStyle(Brand.mix)
@@ -288,7 +291,7 @@ struct TranscriptView: View {
 
     /// O que já dá para mostrar antes de a fala ficar pronta.
     private var pendingText: String? {
-        if !store.liveText.isEmpty { return store.liveText + "…" }
+        if !store.liveText.isEmpty { return store.liveText }
         if isListening, store.isHearingVoice { return "Ouvindo" }
         if store.isWriting { return "Escrevendo" }
         return nil
