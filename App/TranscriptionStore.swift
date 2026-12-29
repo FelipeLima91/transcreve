@@ -66,6 +66,8 @@ final class TranscriptionStore {
         var voiceStart: Date?
         var voiceEnd: Date?
         let queuedAt = Date()
+        /// Fala que o iPhone ainda está terminando, no modo sem Whisper.
+        var appleID: Int?
     }
 
     /// O iPhone está lendo um texto em voz alta, então o microfone espera.
@@ -73,6 +75,10 @@ final class TranscriptionStore {
     @ObservationIgnored private var startFailed = false
     @ObservationIgnored private var engine: SpeechEngine?
     @ObservationIgnored private var loadedModel: SpeechModel?
+    /// Muda quando a conversa é apagada, para uma fala atrasada não voltar.
+    @ObservationIgnored private var clearings = 0
+    /// Sem Whisper: o texto do iPhone já é o final.
+    private var usesApple: Bool { loadedModel == .apple }
     @ObservationIgnored private let microphone = MicrophoneCapture()
     @ObservationIgnored private let live = LiveTranscriber()
     @ObservationIgnored private var segmenter = SpeechSegmenter()
@@ -135,6 +141,11 @@ final class TranscriptionStore {
         guard loadedModel == model else { return }
         engine = nil
         resetSpeed()
+        if model == .apple {
+            live.resetFailure()
+            phase = .ready
+            return
+        }
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
 
@@ -213,7 +224,7 @@ final class TranscriptionStore {
     }
 
     private func startIfPossible() {
-        guard phase == .ready, engine != nil, !isMuted, !isSuspended,
+        guard phase == .ready, engine != nil || usesApple, !isMuted, !isSuspended,
               UIApplication.shared.applicationState == .active,
               AVAudioApplication.shared.recordPermission == .granted
         else { return }
@@ -222,6 +233,7 @@ final class TranscriptionStore {
             segmenter = SpeechSegmenter()
             _ = microphone.drain()
             live.start()
+            guard live.isRunning || !usesApple else { return failApple() }
             try microphone.start()
         } catch {
             live.stop()
@@ -268,6 +280,7 @@ final class TranscriptionStore {
     }
 
     func clear() {
+        clearings += 1
         lines = []
         partial = ""
         drafts = drafts.map { _ in "" }
@@ -282,7 +295,14 @@ final class TranscriptionStore {
         save()
     }
 
+    private func failApple() {
+        pause()
+        loadedModel = nil // para "Tentar de novo" funcionar
+        phase = .failed("O reconhecimento da Apple não está disponível. Libere o Reconhecimento de Fala em Ajustes > Transcreve e ative o Ditado em português em Ajustes > Geral > Teclado. Ou escolha outro modelo nos Ajustes do app.")
+    }
+
     private func collectAudio() {
+        if usesApple, !live.isRunning { return failApple() }
         let samples = microphone.drain()
         updateLevel(samples)
         handle(segmenter.push(samples), vibrates: vibrates)
@@ -347,7 +367,8 @@ final class TranscriptionStore {
             switch event {
             case .started:
                 // O rascunho que já estava na tela é de uma fala anterior, baixinha.
-                if live.isRunning, !partial.isEmpty {
+                // Sem Whisper, ele continua: cortar aqui perderia palavras.
+                if live.isRunning, !usesApple, !partial.isEmpty {
                     keepLeftoverDraft()
                     live.beginUtterance()
                 }
@@ -363,12 +384,13 @@ final class TranscriptionStore {
                 queue.append(PendingUtterance(
                     samples: samples,
                     voiceStart: voiceStart,
-                    voiceEnd: segmenter.mayBeSplit(samples) ? nil : Date(timeIntervalSinceNow: -silence)
+                    voiceEnd: segmenter.mayBeSplit(samples) ? nil : Date(timeIntervalSinceNow: -silence),
+                    appleID: usesApple ? live.handOverUtterance() : nil
                 ))
                 voiceStart = nil
                 drafts.append(partial)
                 partial = ""
-                live.beginUtterance()
+                if !usesApple { live.beginUtterance() }
                 isWriting = true
                 utterance += 1
                 lastPartialCount = 0
@@ -398,7 +420,7 @@ final class TranscriptionStore {
 
     /// Só espera se as palavras já estão na tela pelo reconhecimento do iPhone.
     private var isSavingHeat: Bool {
-        guard load.isHot, live.isRunning, phase == .listening, let first = queue.first else { return false }
+        guard load.isHot, !usesApple, live.isRunning, phase == .listening, let first = queue.first else { return false }
         return HeatSaver.shouldWait(
             queued: Double(queue.reduce(0) { $0 + $1.samples.count }) / Double(SpeechSegmenter.sampleRate),
             waiting: Date().timeIntervalSince(first.queuedAt)
@@ -408,6 +430,7 @@ final class TranscriptionStore {
     /// O Whisper gasta quase o mesmo tempo com 2 ou com 25 segundos de áudio.
     /// Se as falas acumularam, junta várias numa vez só para alcançar a conversa.
     private func transcribeNext() async {
+        if usesApple { return await finishWithApple(queue.removeFirst()) }
         let count = SpeechSegmenter.batchCount(of: queue.map(\.samples.count))
         var batch = Array(queue.prefix(count))
         queue.removeFirst(count)
@@ -426,6 +449,32 @@ final class TranscriptionStore {
         }
         await transcribeFinal(batch, hasClearVoice: hasClearVoice)
         workingSince = nil
+    }
+
+    /// Espera as últimas palavras do iPhone e guarda a fala.
+    private func finishWithApple(_ utterance: PendingUtterance) async {
+        let round = measuring
+        let started = Date()
+        let conversation = clearings
+        workingSince = utterance.voiceEnd
+        defer { workingSince = nil }
+        var text = ""
+        if let id = utterance.appleID { text = await live.finalText(of: id) }
+        // Se o iPhone falhou no fim, vale o que a pessoa já leu na tela.
+        text = vocabulary.corrected(text)
+        if text.isEmpty { text = drafts.first ?? "" }
+        if !drafts.isEmpty { drafts.removeFirst() }
+        isWriting = !queue.isEmpty
+        guard conversation == clearings else { return }
+        guard text.isEmpty else {
+            lines.append(TranscriptLine(text: text, isUncertain: false))
+            save()
+            if round == measuring { record([utterance], started: started) }
+            return
+        }
+        guard ignoresNoise else { return }
+        let reading = await NoiseGate.read(utterance.samples)
+        if reading.isNoise { show(sound: reading.soundName) }
     }
 
     private func transcribeFinal(_ batch: [PendingUtterance], hasClearVoice: Bool) async {

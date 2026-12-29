@@ -14,7 +14,7 @@ As palavras e as correções que você cadastra ficam guardadas pelo app no iPho
 
 # Internet
 
-O app baixa o modelo de voz do serviço Hugging Face. Como em qualquer download, esse serviço recebe o endereço de internet do seu aparelho. Nenhuma fala é enviada. Depois do download, o app funciona sem internet.
+Os modelos do Whisper são baixados do serviço Hugging Face. Com a opção que usa só o reconhecimento da Apple, o app não baixa modelo. Como em qualquer download, esse serviço recebe o endereço de internet do seu aparelho. Nenhuma fala é enviada. Depois do download, o app funciona sem internet.
 
 # O que o app não faz
 

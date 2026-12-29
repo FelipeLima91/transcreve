@@ -1,11 +1,13 @@
 import Foundation
 import WhisperKit
 
-/// Modelos do Whisper oferecidos no app.
+/// Quem escreve o texto final: um modelo do Whisper ou o próprio iPhone.
 enum SpeechModel: String, CaseIterable, Identifiable {
     case large = "openai_whisper-large-v3-v20240930_626MB"
     case small = "openai_whisper-small"
     case base = "openai_whisper-base"
+    /// Só o reconhecimento de fala da Apple, sem Whisper e sem download.
+    case apple
 
     var id: String { rawValue }
 
@@ -14,14 +16,16 @@ enum SpeechModel: String, CaseIterable, Identifiable {
         case .large: "Mais preciso (Large v3 Turbo)"
         case .small: "Equilibrado (Small)"
         case .base: "Mais rápido (Base)"
+        case .apple: "Só o da Apple, sem Whisper"
         }
     }
 
-    /// Modelos que o WhisperKit indica como compatíveis com este aparelho.
+    /// Modelos que o WhisperKit indica como compatíveis com este aparelho,
+    /// mais o da Apple.
     static var compatible: [SpeechModel] {
         let supported = WhisperKit.recommendedModels().supported
         let matches = allCases.filter { supported.contains($0.rawValue) }
-        return matches.isEmpty ? [.base] : matches
+        return (matches.isEmpty ? [.base] : matches) + [.apple]
     }
 
     static var recommended: SpeechModel { compatible[0] }
