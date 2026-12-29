@@ -2,8 +2,7 @@ import AVFoundation
 import Speech
 
 /// Mostra as palavras quase na hora em que são ditas, com o reconhecimento de
-/// fala do próprio iPhone. Com o Whisper é só um rascunho, que ele corrige.
-/// Sem o Whisper, é também o texto final.
+/// fala do próprio iPhone. É só um rascunho: o Whisper troca pelo texto final.
 /// Funciona apenas no aparelho; se não der, o áudio nunca vai para a Apple.
 @MainActor
 final class LiveTranscriber: AppleRecognizer {
@@ -24,16 +23,6 @@ final class LiveTranscriber: AppleRecognizer {
     private var previousText = ""
     private var sessionText = ""
     private var hasFailed = false
-    /// Falas encerradas que ainda esperam as últimas palavras.
-    private var closing: [Int: Closing] = [:]
-
-    private struct Closing {
-        let previousText: String
-        var text: String
-        var hasEnded = false
-        let task: SFSpeechRecognitionTask?
-    }
-
     private var isAvailable: Bool {
         !hasFailed
             && SFSpeechRecognizer.authorizationStatus() == .authorized
@@ -71,32 +60,8 @@ final class LiveTranscriber: AppleRecognizer {
         openSession()
     }
 
-    /// Permite tentar de novo depois de a pessoa mudar algo nos Ajustes.
-    func resetFailure() { hasFailed = false }
-
-    /// Encerra a fala sem jogar fora o que o iPhone ainda está escrevendo, e
-    /// já abre a próxima. O texto completo sai em `finalText(of:)`.
-    func handOverUtterance() -> Int? {
-        guard isRunning else { return nil }
-        let id = session
-        closing[id] = Closing(previousText: previousText, text: sessionText, task: task)
-        task = nil // continua até o fim, em vez de ser cancelada
-        beginUtterance()
-        return id
-    }
-
     func discardCurrentUtterance() {
         beginUtterance()
-    }
-
-    func finalText(of id: Int) async -> String {
-        let limit = Date(timeIntervalSinceNow: 2)
-        while closing[id]?.hasEnded == false, Date() < limit {
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        guard let done = closing.removeValue(forKey: id) else { return "" }
-        if !done.hasEnded { done.task?.cancel() }
-        return joined(done.previousText, done.text)
     }
 
     private func closeSession() {
@@ -128,11 +93,6 @@ final class LiveTranscriber: AppleRecognizer {
     }
 
     private func receive(_ text: String?, hasEnded: Bool, from id: Int) {
-        if closing[id] != nil {
-            if let text, !text.isEmpty { closing[id]?.text = text }
-            if hasEnded { closing[id]?.hasEnded = true }
-            return
-        }
         guard isRunning, id == session else { return }
         if let text, !text.isEmpty {
             sessionText = text

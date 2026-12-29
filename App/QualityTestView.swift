@@ -13,8 +13,8 @@ struct QualityTestView: View {
 
     private var models: [SpeechModel] {
         guard choice == .all, !usesMicrophone else { return [currentModel] }
-        // Os da Apple vão primeiro: devem esquentar menos e atrapalhar menos o outro.
-        return SpeechModel.appleOnly + [currentModel.isApple ? .recommended : currentModel]
+        // O da Apple vai primeiro: deve esquentar menos e atrapalhar menos o outro.
+        return (SpeechModel.hasApple ? [.appleNew] : []) + [currentModel == .appleNew ? .recommended : currentModel]
     }
 
     var body: some View {

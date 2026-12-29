@@ -91,6 +91,9 @@ check(!HeatSaver.shouldWait(queued: 3, waiting: 12), "iPhone quente não segura 
 check(QualityScore.errors(expected: "Oi, tudo bem?", got: "oi tudo bem") == 0, "pontuação não conta como erro")
 check(QualityScore.errors(expected: "São trinta e cinco reais.", got: "São R$ 35") == 0, "número em algarismos não é erro")
 check(QualityScore.errors(expected: "às duas horas", got: "às 2h") == 0, "hora abreviada não é erro")
+check(QualityScore.errors(expected: "às duas horas", got: "às 2h00.") == 0, "2h00 não é erro")
+check(QualityScore.errors(expected: "São trinta e cinco reais, no dinheiro", got: "São R$ 35,00, no dinheiro") == 0, "R$ 35,00 não é erro")
+check(GhostText.isShort("Sim.") && !GhostText.isShort("Fica na rua Aurora.") && !GhostText.isShort(""), "texto curto é só uma ou duas palavras")
 check(QualityScore.errors(expected: "leve um casaco", got: "leve casaco azul") == 2, "palavras trocadas e faltando são erros")
 check(QualityScore.errors(expected: "sim", got: "") == 1 && QualityScore.errors(expected: "", got: "obrigado") == 1, "texto vazio ou inventado é erro")
 

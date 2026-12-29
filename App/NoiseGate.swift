@@ -11,6 +11,8 @@ enum NoiseGate {
         var isNoise = false
         /// Nome do som em português, se for um dos conhecidos.
         var soundName: String?
+        /// Quase certeza de que ninguém falou. Voz de verdade passa muito disso.
+        var hasNoVoice: Bool { voice < voiceLimit }
         /// Voz bem reconhecida: nem uma frase suspeita é descartada.
         var isClearVoice: Bool { voice >= 0.5 }
     }

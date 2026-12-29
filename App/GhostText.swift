@@ -16,6 +16,9 @@ enum GhostText {
         return !text.isEmpty && words(rest).isEmpty
     }
 
+    /// Uma ou duas palavras, como o "Sim." que o motor da Apple inventa num sopro.
+    static func isShort(_ text: String) -> Bool { (1...2).contains(words(text).count) }
+
     /// O texto é feito só dessas frases, repetidas ou não.
     static func isSuspicious(_ text: String) -> Bool {
         var rest = words(text)[...]

@@ -70,7 +70,8 @@ final class QualityTest {
         } else {
             await store.beginTest(isSimulated: options.source == .synthetic)
             for (index, model) in options.models.enumerated() where !stopRequested {
-                if index > 0 { await coolDown() }
+                // Para medir calor, os dois começam frios.
+                if index > 0 || options.minutes > 0 { await coolDown() }
                 if stopRequested { break }
                 sections.append(await test(model, options: options, voices: voices, store: store))
             }
@@ -237,14 +238,15 @@ final class QualityTest {
             "Texto final: \(speed.finalText.typical.map { $0.oneDecimal + " s" } ?? "sem medida")",
             "Temperatura: começou \(samples.first?.heat.label ?? "?"), máxima \(hottest?.heat.label ?? "?")"
                 + (hottest.map { $0.heat == .nominal ? "" : " aos \($0.time.clock)" } ?? ""),
+            "Tempo em cada nível: \(heatTimes)",
             "Processador, só do app: média \(Int(averageCPU))%, máximo \(Int(samples.map(\.cpu).max() ?? 0))% (100% é um núcleo)",
+            "A parte pesada dos modelos quase não aparece no processador. Compare pela temperatura e pela bateria.",
             "Memória máxima do app: \(Int(samples.map(\.memory).max() ?? 0)) MB",
         ]
         if let first = samples.first?.battery, let last = samples.last?.battery, first >= 0 {
             lines.append("Bateria: de \(Int(first * 100))% para \(Int(last * 100))%")
         }
         if model == .appleNew { lines.append("Motor: \(engineDetail)") }
-        if model.isApple { lines.append("O trabalho da Apple roda fora do app, então compare pela temperatura e pela bateria.") }
         if source == .synthetic {
             lines.append("Texto inventado com sopro: " + (invented.isEmpty ? "nenhum" : invented.joined(separator: " | ")))
         }
@@ -260,6 +262,20 @@ final class QualityTest {
                 + (sample.battery < 0 ? "?" : "\(Int(sample.battery * 100))%"))
         }
         return lines
+    }
+
+    /// O iOS não informa graus aos apps, então o que se mede é o tempo.
+    private var heatTimes: String {
+        var seconds: [Int: Double] = [:]
+        var last = 0.0
+        for sample in samples {
+            seconds[sample.heat.rawValue, default: 0] += sample.time - last
+            last = sample.time
+        }
+        let parts = seconds.sorted { $0.key < $1.key }.compactMap { level, time in
+            ProcessInfo.ThermalState(rawValue: level).map { "\($0.label) \(time.clock)" }
+        }
+        return parts.isEmpty ? "sem medida" : parts.joined(separator: ", ")
     }
 
     private func save(_ text: String) {

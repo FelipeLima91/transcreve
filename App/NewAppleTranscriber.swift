@@ -14,10 +14,15 @@ protocol AppleRecognizer: AnyObject {
     func start()
     func stop()
     func beginUtterance()
-    /// Fecha a fala atual e abre a próxima. O texto sai em `finalText(of:)`.
-    func handOverUtterance() -> Int?
     /// Descarta o rascunho da fala atual sem encerrar falas anteriores da fila.
     func discardCurrentUtterance()
+}
+
+/// Um reconhecimento bom o bastante para dispensar o Whisper.
+@MainActor
+protocol FinalRecognizer: AppleRecognizer {
+    /// Fecha a fala atual e abre a próxima. O texto sai em `finalText(of:)`.
+    func handOverUtterance() -> Int?
     func finalText(of id: Int) async -> String
 }
 
@@ -26,7 +31,7 @@ protocol AppleRecognizer: AnyObject {
 /// em conversas longas e som distante. Tudo no próprio iPhone.
 @available(iOS 26, *)
 @MainActor
-final class NewAppleTranscriber: AppleRecognizer {
+final class NewAppleTranscriber: FinalRecognizer {
     struct NotSupported: LocalizedError {
         var errorDescription: String? { "O motor novo da Apple não oferece português neste iPhone." }
     }

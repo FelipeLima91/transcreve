@@ -72,7 +72,7 @@ Na primeira abertura o app baixa o modelo de voz, de até 626 MB. Use Wi-Fi. Dep
 | O iPhone não confia no desenvolvedor | **Ajustes > Geral > VPN e Gerenciamento de Dispositivo** |
 | O app parou de abrir depois de 7 dias | É o limite da conta Apple gratuita. Repita o passo 4; a conversa de até 48 horas e o modelo continuam no iPhone |
 | As palavras demoram a aparecer | Libere o **Reconhecimento de Fala** e ative o **Ditado** em português em **Ajustes > Geral > Teclado** |
-| O texto atrasa ou o iPhone esquenta | Escolha **Apple antigo, sem Whisper** ou um modelo mais leve nos Ajustes do app |
+| O texto atrasa ou o iPhone esquenta | Escolha **Apple novo, em teste** ou um modelo mais leve nos Ajustes do app |
 
 </details>
 
@@ -107,7 +107,7 @@ O estado também aparece sempre escrito no topo da tela.
 | 12 | Small, equilibrado |
 | XS, XR, 11 e SE 2 | Base, o mais rápido |
 
-Dá para trocar nos Ajustes do app, entre os modelos compatíveis com o aparelho. As opções **Apple novo** (iOS 26) e **Apple antigo** dispensam o Whisper e devem esquentar menos. O novo está em teste: a versão de ditado dele perdeu frases inteiras no Mac, então o app só usa a versão principal, se ela tiver português no aparelho.
+Dá para trocar nos Ajustes do app, entre os modelos compatíveis com o aparelho. A opção **Apple novo, em teste** (iOS 26) dispensa o Whisper e deve esquentar menos. Num teste curto num iPhone 17, com voz gerada pelo iPhone, o Whisper acertou 97% das palavras e ela, 94%.
 
 ## Privacidade
 

@@ -47,7 +47,7 @@ check(voices.allSatisfy { strength($0) > 0.001 }, "as falas têm som")
 for (index, voice) in voices.enumerated() {
     let reading = await NoiseGate.read(voice)
     print("       fala \(index + 1): voz \(reading.voice)")
-    check(!reading.isNoise && reading.isClearVoice, "fala \(index + 1) limpa é voz clara")
+    check(!reading.isNoise && reading.isClearVoice && !reading.hasNoVoice, "fala \(index + 1) limpa é voz clara")
 }
 
 var discarded = 0
@@ -82,4 +82,5 @@ let breath = (0..<48_000).map { index -> Float in
 }
 let quiet = await NoiseGate.read(breath)
 print("       respiração imitada: voz \(quiet.voice), som \(quiet.soundName ?? "-"), barulho \(quiet.isNoise)")
+check(quiet.hasNoVoice, "sopro não tem voz, então um \"Sim.\" inventado é descartado")
 check(!quiet.isClearVoice, "sopro não é voz clara, então \"obrigado\" inventado é descartado")

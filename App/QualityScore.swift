@@ -31,7 +31,8 @@ enum QualityScore {
     static func words(_ text: String) -> [String] {
         var text = text.lowercased()
         for (pattern, replacement) in [
-            ("r\\$\\s*(\\d+)", "$1 reais"), ("(\\d+)\\s*h\\b", "$1 horas"), ("(\\d+):00\\b", "$1 horas"),
+            ("(\\d),00\\b", "$1"), ("r\\$\\s*(\\d+)", "$1 reais"),
+            ("(\\d+)\\s*h(00)?\\b", "$1 horas"), ("(\\d+):00\\b", "$1 horas"),
         ] {
             text = text.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
         }

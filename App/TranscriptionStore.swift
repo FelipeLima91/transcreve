@@ -70,7 +70,7 @@ final class TranscriptionStore {
         /// Fala que o iPhone ainda está terminando, no modo sem Whisper.
         var appleID: Int?
         /// Motor da Apple que ouviu esta fala, mesmo que a pessoa troque de modelo.
-        var recognizer: (any AppleRecognizer)?
+        var recognizer: (any FinalRecognizer)?
     }
 
     /// O iPhone está lendo um texto em voz alta, então o microfone espera.
@@ -89,12 +89,12 @@ final class TranscriptionStore {
     /// Muda quando a conversa é apagada, para uma fala atrasada não voltar.
     @ObservationIgnored private var clearings = 0
     /// Sem Whisper: o texto do iPhone já é o final.
-    private var usesApple: Bool { loadedModel?.isApple == true }
+    private var usesApple: Bool { loadedModel == .appleNew }
     @ObservationIgnored private let microphone = MicrophoneCapture()
     @ObservationIgnored private let classic = LiveTranscriber()
     /// Motor novo da Apple, criado só quando a pessoa o escolhe.
-    @ObservationIgnored private var modern: (any AppleRecognizer)?
-    private var live: any AppleRecognizer { loadedModel == .appleNew ? modern ?? classic : classic }
+    @ObservationIgnored private var modern: (any FinalRecognizer)?
+    private var live: any AppleRecognizer { usesApple ? modern ?? classic : classic }
     /// Qual motor da Apple está em uso, para o relatório do teste.
     @ObservationIgnored private(set) var engineDetail = ""
     @ObservationIgnored private var segmenter = SpeechSegmenter()
@@ -160,11 +160,6 @@ final class TranscriptionStore {
         guard loadedModel == model else { return }
         engine = nil
         resetSpeed()
-        if model == .apple {
-            classic.resetFailure()
-            phase = .ready
-            return
-        }
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
         if model == .appleNew { return await loadModern() }
@@ -352,12 +347,9 @@ final class TranscriptionStore {
     }
 
     private func failApple() {
-        let isNew = loadedModel == .appleNew
         pause()
         loadedModel = nil // para "Tentar de novo" funcionar
-        phase = .failed(isNew
-            ? "O motor novo da Apple parou de responder. Tente de novo ou escolha outro modelo nos Ajustes do app."
-            : "O reconhecimento da Apple não está disponível. Libere o Reconhecimento de Fala em Ajustes > Transcreve e ative o Ditado em português em Ajustes > Geral > Teclado. Ou escolha outro modelo nos Ajustes do app.")
+        phase = .failed("O motor novo da Apple parou de responder. Tente de novo ou escolha outro modelo nos Ajustes do app.")
     }
 
     private func collectAudio() {
@@ -480,8 +472,8 @@ final class TranscriptionStore {
                     samples: samples,
                     voiceStart: voiceStart,
                     voiceEnd: segmenter.mayBeSplit(samples) ? nil : Date(timeIntervalSinceNow: -silence),
-                    appleID: usesApple ? live.handOverUtterance() : nil,
-                    recognizer: usesApple ? live : nil
+                    appleID: usesApple ? modern?.handOverUtterance() : nil,
+                    recognizer: usesApple ? modern : nil
                 ))
                 voiceStart = nil
                 drafts.append(partial)
@@ -560,6 +552,8 @@ final class TranscriptionStore {
         // Se o iPhone falhou no fim, vale o que a pessoa já leu na tela.
         text = vocabulary.corrected(text)
         if text.isEmpty { text = drafts.first ?? "" }
+        // Num sopro o motor pode inventar um "Sim.", que mudaria a conversa.
+        if ignoresNoise, GhostText.isShort(text), await NoiseGate.read(utterance.samples).hasNoVoice { text = "" }
         if !drafts.isEmpty { drafts.removeFirst() }
         isWriting = !queue.isEmpty
         guard conversation == clearings else { return }
