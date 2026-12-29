@@ -52,13 +52,16 @@ struct SoundSymbol: View {
 /// Três pontinhos do sistema acendendo em sequência: ainda vem texto.
 struct ThinkingDots: View {
     let size: Double
+    /// Escondidos, param de animar para não gastar bateria.
+    let isActive: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Image(systemName: "ellipsis")
             .font(.system(size: size, weight: .bold))
             .foregroundStyle(Brand.mix)
-            .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
+            .symbolEffect(.variableColor.iterative, options: .repeating, isActive: isActive && !reduceMotion)
+            .opacity(isActive ? 1 : 0)
             .accessibilityHidden(true)
     }
 }

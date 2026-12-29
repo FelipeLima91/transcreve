@@ -245,8 +245,7 @@ struct TranscriptView: View {
                     }
                     // Só pontinhos, sem palavra que pareça ter sido dita. O lugar
                     // deles é fixo, para o texto não pular quando somem.
-                    ThinkingDots(size: max(fontSize * 0.6, 18))
-                        .opacity(isWaitingForText ? 1 : 0)
+                    ThinkingDots(size: max(fontSize * 0.6, 18), isActive: isWaitingForText)
                         .frame(height: max(fontSize * 0.6, 18))
                         .padding(.leading, 18)
                         .id("fim")
