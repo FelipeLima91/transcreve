@@ -10,6 +10,12 @@ enum GhostText {
         "inscreva-se no canal", "se inscreva no canal", "um beijo", "beijos", "música",
     ].map(words).sorted { $0.count > $1.count }
 
+    /// Anotações como "[MÚSICA]" ou "(risos)", que ninguém falou.
+    static func isAnnotation(_ text: String) -> Bool {
+        let rest = text.replacingOccurrences(of: "\\[[^\\]]*\\]|\\([^)]*\\)|[♪♫*]", with: "", options: .regularExpression)
+        return !text.isEmpty && words(rest).isEmpty
+    }
+
     /// O texto é feito só dessas frases, repetidas ou não.
     static func isSuspicious(_ text: String) -> Bool {
         var rest = words(text)[...]

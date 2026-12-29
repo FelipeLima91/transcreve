@@ -96,6 +96,9 @@ check(QualityScore.errors(expected: "sim", got: "") == 1 && QualityScore.errors(
 
 check(QualityScore.accuracy(expected: "leve o seu casaco", got: "leve o seu") == 75, "nota de um texto inteiro")
 
+check(GhostText.isAnnotation("[MÚSICA]") && GhostText.isAnnotation("(risos) ♪"), "anotação não é fala")
+check(!GhostText.isAnnotation("Oi (risos)") && !GhostText.isAnnotation("Música"), "fala com anotação continua")
+
 check(GhostText.isSuspicious("Obrigado."), "\"obrigado\" sozinho é suspeito")
 check(GhostText.isSuspicious("Obrigado. Obrigado! Muito obrigado."), "\"obrigado\" repetido é suspeito")
 check(!GhostText.isSuspicious("Obrigado, doutor."), "\"obrigado\" numa frase não é suspeito")

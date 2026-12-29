@@ -95,12 +95,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Idiomas dos motores novos da Apple
-        continue-on-error: true
-        run: |
-          swiftc -parse-as-library Scripts/idiomas-apple.swift -o /tmp/idiomas
-          /tmp/idiomas
-
       - name: Compilar para o simulador
         run: |
           set -euo pipefail
@@ -114,7 +108,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      # O simulador não tem o reconhecimento da Apple, e o modelo grande é
+      # O simulador não tem os reconhecimentos da Apple, e o modelo grande é
       # pesado demais para ele. Isto confere o teste em si, com o modelo Base.
       - name: Rodar o teste automático
         run: |
@@ -147,3 +141,23 @@ jobs:
           path: |
             relatorio.txt
             tela.png
+
+  motor-apple:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # O mesmo código do app, com as mesmas frases, no reconhecimento do Mac.
+      - name: Testar o motor novo da Apple
+        run: |
+          set -euo pipefail
+          say -v '?' | grep pt_BR
+          n=0
+          while IFS= read -r frase; do
+            n=$((n + 1))
+            say -v Luciana -o "$RUNNER_TEMP/$n.aiff" "$frase" </dev/null
+          done < App/FrasesTeste.txt
+          swiftc -swift-version 5 App/NewAppleTranscriber.swift App/QualityScore.swift \
+            App/SpeechSegmenter.swift Tests/Apple/main.swift -o /tmp/apple
+          /tmp/apple App/FrasesTeste.txt "$RUNNER_TEMP"

@@ -44,6 +44,6 @@ enum QualityScore {
             }
             return spelled.lowercased().split { !$0.isLetter }.map(String.init)
         }
-        .map { ["duas": "dois", "uma": "um"][$0] ?? $0 }
+        .map { ["duas": "dois", "uma": "um", "hmm": "hum", "hm": "hum"][$0] ?? $0 }
     }
 }

@@ -118,7 +118,7 @@ final class SpeechEngine: @unchecked Sendable {
             .joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
-        guard !Self.isSubtitleCredit(text) else { return Output(text: "", isUncertain: false) }
+        guard !Self.isSubtitleCredit(text), !GhostText.isAnnotation(text) else { return Output(text: "", isUncertain: false) }
         let confidence = segments.map(\.avgLogprob).min() ?? 0
         return Output(text: text, isUncertain: confidence < -0.8)
     }
