@@ -18,7 +18,7 @@ enum SpeechModel: String, CaseIterable, Identifiable {
         case .large: "Mais preciso (Large v3 Turbo)"
         case .small: "Equilibrado (Small)"
         case .base: "Mais rápido (Base)"
-        case .appleNew: "Apple novo, sem Whisper"
+        case .appleNew: "Apple novo, em teste"
         case .apple: "Apple antigo, sem Whisper"
         }
     }

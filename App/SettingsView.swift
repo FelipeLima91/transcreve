@@ -76,7 +76,7 @@ struct SettingsView: View {
                     } header: {
                         Text("Modelo de voz")
                     } footer: {
-                        Text("Os do Whisper corrigem o texto e gastam mais. Os da Apple devem esquentar menos. O novo pode baixar o português uma vez. Todos funcionam no próprio iPhone.")
+                        Text("Os do Whisper corrigem o texto e gastam mais. Os da Apple devem esquentar menos. O novo ainda está em teste e só abre se tiver português neste iPhone. Todos funcionam no próprio iPhone.")
                     }
                     .listRowBackground(Brand.surface)
                     speedSection

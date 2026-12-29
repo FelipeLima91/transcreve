@@ -24,6 +24,7 @@ func load(_ url: URL) throws -> [Float] {
 
 // Variações do motor: perto, raro, solto e log, separados por vírgula.
 let variants = CommandLine.arguments.dropFirst(3).first?.split(separator: ",") ?? []
+NewAppleTranscriber.tuning.allowsDictation = true
 NewAppleTranscriber.tuning.isFarField = !variants.contains("perto")
 NewAppleTranscriber.tuning.finalizesOften = !variants.contains("raro")
 NewAppleTranscriber.tuning.forcesEnd = !variants.contains("solto")

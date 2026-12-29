@@ -29,9 +29,11 @@ final class NewAppleTranscriber: AppleRecognizer {
         var errorDescription: String? { "O motor novo da Apple não oferece português neste iPhone." }
     }
 
-    /// O SpeechTranscriber é o melhor, mas tem menos idiomas e aparelhos.
+    /// O app usa só o SpeechTranscriber. O outro fica para o teste no Mac.
     /// Ajustes do motor, trocados só pelo teste em Tests/Apple.
     struct Tuning {
+        /// A versão de ditado perdeu frases inteiras no teste, então o app não a usa.
+        var allowsDictation = false
         var isFarField = true
         var finalizesOften = true
         /// Pede as últimas palavras assim que a fala termina.
@@ -73,7 +75,7 @@ final class NewAppleTranscriber: AppleRecognizer {
         if SpeechTranscriber.isAvailable, let locale = await SpeechTranscriber.supportedLocale(equivalentTo: portuguese) {
             chosen = .speech(locale)
             detail = "SpeechTranscriber, \(locale.identifier)"
-        } else if let locale = await DictationTranscriber.supportedLocale(equivalentTo: portuguese) {
+        } else if Self.tuning.allowsDictation, let locale = await DictationTranscriber.supportedLocale(equivalentTo: portuguese) {
             chosen = .dictation(locale)
             detail = "DictationTranscriber, \(locale.identifier)"
         } else {
