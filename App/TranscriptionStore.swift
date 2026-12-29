@@ -61,6 +61,7 @@ final class TranscriptionStore {
         /// Começo da voz, se nenhuma palavra dela apareceu ainda.
         var voiceStart: Date?
         var voiceEnd: Date?
+        let queuedAt = Date()
     }
 
     /// O iPhone está lendo um texto em voz alta, então o microfone espera.
@@ -293,7 +294,9 @@ final class TranscriptionStore {
     /// Sobe na hora e desce aos poucos, para o olho acompanhar.
     private func updateLevel(_ samples: [Float]) {
         let loudness = samples.isEmpty ? 0 : (Double(SpeechSegmenter.decibels(samples)) + 55) / 40
-        level = max(min(loudness, 1), level * 0.7, 0)
+        // Em passos, para não redesenhar o topo por diferenças invisíveis.
+        let next = (max(min(loudness, 1), level * 0.7, 0) * 20).rounded(.down) / 20
+        if level != next { level = next }
     }
 
     // MARK: Velocidade
@@ -372,7 +375,7 @@ final class TranscriptionStore {
         guard workerTask == nil else { return }
         workerTask = Task { [weak self] in
             while let self, self.phase == .listening || !self.queue.isEmpty {
-                if !self.queue.isEmpty {
+                if !self.queue.isEmpty, !self.isSavingHeat {
                     await self.transcribeNext()
                 } else if !self.live.isRunning, self.segmenter.isSpeaking,
                           self.segmenter.current.count - self.lastPartialCount >= SpeechSegmenter.sampleRate {
@@ -383,6 +386,15 @@ final class TranscriptionStore {
             }
             self?.workerTask = nil
         }
+    }
+
+    /// Só espera se as palavras já estão na tela pelo reconhecimento do iPhone.
+    private var isSavingHeat: Bool {
+        guard load.isHot, live.isRunning, phase == .listening, let first = queue.first else { return false }
+        return HeatSaver.shouldWait(
+            queued: Double(queue.reduce(0) { $0 + $1.samples.count }) / Double(SpeechSegmenter.sampleRate),
+            waiting: Date().timeIntervalSince(first.queuedAt)
+        )
     }
 
     /// O Whisper gasta quase o mesmo tempo com 2 ou com 25 segundos de áudio.
@@ -411,7 +423,7 @@ final class TranscriptionStore {
         if !samples.isEmpty, let engine {
             do {
                 // Com fila, não gasta tempo tentando de novo um trecho difícil.
-                output = try await engine.transcribe(samples, retries: queue.isEmpty, hint: vocabulary.hint)
+                output = try await engine.transcribe(samples, retries: queue.isEmpty && !load.isHot, hint: vocabulary.hint)
             } catch {
                 hasFailed = true
             }
@@ -440,7 +452,8 @@ final class TranscriptionStore {
         speed.model.add(now.timeIntervalSince(started))
         for utterance in batch {
             if let start = utterance.voiceStart { speed.firstWords.add(now.timeIntervalSince(start)) }
-            if let end = utterance.voiceEnd { speed.finalText.add(now.timeIntervalSince(end)) }
+            // Com o iPhone quente o app espera de propósito.
+            if !load.isHot, let end = utterance.voiceEnd { speed.finalText.add(now.timeIntervalSince(end)) }
         }
     }
 

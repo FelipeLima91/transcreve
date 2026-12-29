@@ -84,6 +84,10 @@ check(monitor.load == .normal, "aviso some quando o texto alcança a conversa")
 monitor.update(delay: 9, heat: .serious, now: zero.addingTimeInterval(11))
 check(monitor.load == .hot, "calor é avisado antes do atraso")
 
+check(HeatSaver.shouldWait(queued: 3, waiting: 1), "iPhone quente junta falas curtas")
+check(!HeatSaver.shouldWait(queued: 16, waiting: 1), "iPhone quente não espera com bastante áudio")
+check(!HeatSaver.shouldWait(queued: 3, waiting: 12), "iPhone quente não segura o texto para sempre")
+
 var vocabulary = Vocabulary()
 check(vocabulary.hint == nil && vocabulary.corrected("oi") == "oi", "vocabulário vazio não muda nada")
 vocabulary.addCorrection(wrong: "elena", right: "Helena")

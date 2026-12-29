@@ -4,6 +4,7 @@ Ideias para o app. Os itens marcados já estão no código.
 
 ## Esforço baixo
 
+- [ ] **Aquecimento:** o iPhone 17 esquentou na primeira abertura, com um vídeo longo. A animação do topo ficou mais leve e o app gasta menos quando está quente. Falta repetir o teste no aparelho, fora da primeira abertura e sem cabo.
 - [ ] **Teste de qualidade no iPhone:** usar **Ajustes > Velocidade** e comparar os modelos com o aparelho perto e longe de quem fala, com e sem barulho, e anotar as palavras erradas.
 - [x] **Minhas palavras:** lista nos Ajustes com nomes, lugares e siglas, usada como dica para o modelo. Falta conferir no iPhone se a dica não piora as outras falas.
 - [x] **Correções automáticas:** cadastrar "quando escrever X, troque por Y" para erros que se repetem. Trocar só palavras inteiras.

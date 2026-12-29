@@ -3,6 +3,7 @@ import SwiftUI
 /// Luz no topo da tela que mostra se o iPhone está ouvindo ou falando.
 /// Rosa e com as bolinhas ondulando para dentro quando ouve; azul e para fora
 /// quando fala. As bolinhas acendem com o volume real do microfone.
+/// Desenhar gasta bateria: só se mexe com voz e para se o iPhone esquentar.
 struct StatusGlow: View {
     let tone: ListeningStatus.Tone
 
@@ -10,15 +11,19 @@ struct StatusGlow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
+    private var isActive: Bool { tone == .speaking || (tone == .listening && store.isHearingVoice) }
+    private var isMoving: Bool { isActive && !reduceMotion && !store.load.isHot }
+
     var body: some View {
         GlowField(
             listening: tone == .listening ? 1 : 0,
             speaking: tone == .speaking ? 1 : 0,
-            level: tone == .speaking ? 0.6 : store.level,
-            isMoving: tone != .off && !reduceMotion,
+            level: tone == .speaking ? 0.6 : (isMoving ? store.level : 0.2),
+            isMoving: isMoving,
             isDark: colorScheme == .dark
         )
-        .animation(.easeOut(duration: 0.25), value: store.level)
+        // O volume muda sem animação: ela redesenharia tudo a cada quadro da tela.
+        .animation(.easeOut(duration: 0.4), value: isMoving)
         .animation(.easeInOut(duration: 0.8), value: tone)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -42,7 +47,7 @@ private struct GlowField: View, Animatable {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !isMoving)) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / 15, paused: !isMoving)) { timeline in
             Canvas { context, size in
                 draw(in: &context, size: size, time: timeline.date.timeIntervalSinceReferenceDate)
             }
@@ -69,13 +74,13 @@ private struct GlowField: View, Animatable {
 
         let bright = isDark ? RGB.lightSound.mixed(with: .lightText, share) : color
         let blend = isDark ? RGB.lightMix : RGB.mix
-        let spacing = 11.0
+        let spacing = 15.0
         let reach = Double(size.height) * 0.6
         let center = Double(size.width) / 2
         var row = 0
         var y = 6.0
         while y < reach {
-            var x = row.isMultiple(of: 2) ? 6.0 : 11.5
+            var x = row.isMultiple(of: 2) ? 6.0 : 13.5
             let fade = 1 - y / reach
             while x < Double(size.width) {
                 let distance = hypot(x - center, (y + 30) * 1.25) * 0.045
@@ -86,7 +91,7 @@ private struct GlowField: View, Animatable {
                 let value = wave * cloud * fade
                 let alpha = min(0.75, value * (0.6 + 0.65 * volume)) * strength
                 if alpha > 0.03 {
-                    let radius = 0.9 + value * (1 + 1.7 * volume)
+                    let radius = 1.1 + value * (1.2 + 2 * volume)
                     let tint = bright.mixed(with: blend, 0.5 + 0.5 * sin(x * 0.012 + time * 0.6))
                     let dot = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
                     context.fill(Path(ellipseIn: dot), with: .color(tint.color(alpha)))
@@ -131,7 +136,7 @@ struct ThinkingDots: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / 15, paused: reduceMotion)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
             HStack(spacing: size * 0.18) {
                 ForEach(0..<3, id: \.self) { index in

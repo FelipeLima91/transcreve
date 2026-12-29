@@ -39,6 +39,8 @@ enum PhoneLoad: Equatable {
     case behind
     case hot
     case veryHot
+
+    var isHot: Bool { self == .hot || self == .veryHot }
 }
 
 /// Decide quando avisar que o iPhone está sobrecarregado, sem piscar.
@@ -66,5 +68,18 @@ struct LoadMonitor {
         if next == .normal, now.timeIntervalSince(changedAt) < Self.minimumDisplay { return }
         load = next
         changedAt = now
+    }
+}
+
+/// Com o iPhone quente, o Whisper trabalha menos vezes. Ele gasta quase o
+/// mesmo com uma fala curta ou com várias juntas, então vale esperar juntar.
+/// O texto que apareceu na hora continua na tela enquanto isso.
+enum HeatSaver {
+    static let enoughAudio = 15.0
+    static let longestWait = 12.0
+
+    /// `queued` é quanto áudio espera e `waiting`, há quanto tempo, em segundos.
+    static func shouldWait(queued: Double, waiting: Double) -> Bool {
+        queued < enoughAudio && waiting < longestWait
     }
 }

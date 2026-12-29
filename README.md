@@ -41,7 +41,7 @@ O Transcreve ajuda pessoas surdas ou com perda auditiva em conversas presenciais
 - **Vibra quando alguém fala**, depois de 5 segundos de silêncio.
 - **Ignora barulho** que claramente não é voz. Vozes da TV ainda aparecem.
 - **Aprende seus nomes**, lugares e siglas, e troca erros que se repetem.
-- **Avisa se o iPhone esquentar** ou não acompanhar a conversa.
+- **Avisa se o iPhone esquentar** e passa a gastar menos.
 - **Letra de 20 a 72 pontos**, com fundo claro ou escuro.
 
 ## Instalar no iPhone
