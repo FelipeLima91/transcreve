@@ -159,6 +159,7 @@ private final class Session {
     enum Module {
         case speech(SpeechTranscriber), dictation(DictationTranscriber)
 
+        @MainActor
         init(_ kind: NewAppleTranscriber.Kind) {
             switch kind {
             case .speech(let locale):
