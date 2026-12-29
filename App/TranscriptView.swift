@@ -4,6 +4,7 @@ struct TranscriptView: View {
     @Environment(TranscriptionStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     @AppStorage("modelo") private var modelID = SpeechModel.recommended.rawValue
@@ -192,7 +193,7 @@ struct TranscriptView: View {
                     .frame(maxWidth: 320)
             }
         case .ready, .listening:
-            if !store.lines.isEmpty || pendingText != nil {
+            if !store.lines.isEmpty || isWaitingForText {
                 transcript
             } else if isListening {
                 MessageView(
@@ -230,18 +231,11 @@ struct TranscriptView: View {
                     ForEach(store.lines) { line in
                         LineView(
                             line: line, fontSize: fontSize,
-                            isLatest: line.id == store.lines.last?.id && pendingText == nil
+                            isLatest: line.id == store.lines.last?.id && store.liveText.isEmpty
                         )
                     }
-                    if let pendingText {
-                        // Os pontinhos ficam até a fala terminar de virar texto.
-                        let layout = store.liveText.isEmpty
-                            ? AnyLayout(HStackLayout(spacing: fontSize * 0.4))
-                            : AnyLayout(VStackLayout(alignment: .leading, spacing: fontSize * 0.35))
-                        layout {
-                            Text(pendingText)
-                            ThinkingDots(size: fontSize)
-                        }
+                    if !store.liveText.isEmpty {
+                        Text(store.liveText)
                             .font(.system(size: fontSize, weight: .medium))
                             .foregroundStyle(Brand.mix)
                             .marked(by: LinearGradient(
@@ -249,7 +243,13 @@ struct TranscriptView: View {
                             ))
                             .accessibilityHidden(true) // muda a cada segundo
                     }
-                    Color.clear.frame(height: 1).id("fim")
+                    // Só pontinhos, sem palavra que pareça ter sido dita. O lugar
+                    // deles é fixo, para o texto não pular quando somem.
+                    ThinkingDots(size: max(fontSize * 0.6, 18))
+                        .opacity(isWaitingForText ? 1 : 0)
+                        .frame(height: max(fontSize * 0.6, 18))
+                        .padding(.leading, 18)
+                        .id("fim")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
@@ -275,13 +275,13 @@ struct TranscriptView: View {
                     if followsText { proxy.scrollTo("fim", anchor: .bottom) }
                 }
             }
-            .onChange(of: store.lines) { if followsText { proxy.scrollTo("fim", anchor: .bottom) } }
-            .onChange(of: pendingText) { if followsText { proxy.scrollTo("fim", anchor: .bottom) } }
+            .onChange(of: store.lines) { scrollToEnd(proxy) }
+            .onChange(of: store.liveText) { scrollToEnd(proxy) }
             .overlay(alignment: .bottom) {
                 if !followsText {
                     Button {
                         followsText = true
-                        proxy.scrollTo("fim", anchor: .bottom)
+                        scrollToEnd(proxy)
                     } label: {
                         Label("Ir para o final", systemImage: "arrow.down")
                     }
@@ -293,12 +293,15 @@ struct TranscriptView: View {
         }
     }
 
-    /// O que já dá para mostrar antes de a fala ficar pronta.
-    private var pendingText: String? {
-        if !store.liveText.isEmpty { return store.liveText }
-        if isListening, store.isHearingVoice { return "Ouvindo" }
-        if store.isWriting { return "Escrevendo" }
-        return nil
+    /// Alguém está falando ou a fala ainda está virando texto.
+    private var isWaitingForText: Bool {
+        !store.liveText.isEmpty || store.isWriting || (isListening && store.isHearingVoice)
+    }
+
+    /// Sobe devagar, para o olho não perder a linha.
+    private func scrollToEnd(_ proxy: ScrollViewProxy) {
+        guard followsText else { return }
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.6)) { proxy.scrollTo("fim", anchor: .bottom) }
     }
 
     // MARK: Tela dividida

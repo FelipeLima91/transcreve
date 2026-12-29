@@ -47,7 +47,7 @@ extension TranscriptionStore {
         if !partial.isEmpty { return "Voz detectada" }
         if let soundName { return "Som: \(soundName)" }
         if isHearingVoice { return "Som detectado" }
-        if isWriting { return "Escrevendo…" }
+        if isWriting { return "Transcrevendo…" }
         if isQuiet { return "Sem voz. Aproxime o iPhone" }
         return "Pode falar"
     }
