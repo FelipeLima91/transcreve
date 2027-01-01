@@ -81,7 +81,7 @@ Na primeira abertura o app baixa o modelo de voz, de até 626 MB. Use Wi-Fi. Dep
 | Para | Faça |
 |---|---|
 | **Ler a conversa** | Abra o app e deixe o iPhone perto de quem fala |
-| **Responder** | Toque em **Escrever**, digite e toque em **Falar** |
+| **Responder** | Toque na tela para abrir o teclado, digite e toque em **Falar** |
 | **Dar mais espaço ao texto** | Arraste a barrinha do meio da tela dividida |
 | **Guardar uma fala** | Toque no ícone de compartilhar e use **Copiar**, **Salvar** ou **Enviar** |
 | **Acertar um nome** | Cadastre em **Ajustes > Minhas palavras** |
@@ -112,7 +112,7 @@ Dá para trocar nos Ajustes do app, entre os modelos compatíveis com o aparelho
 ## Privacidade
 
 - O áudio **não é gravado nem enviado**.
-- O texto fica só no iPhone e é apagado **depois de 48 horas**, ou antes, se você quiser. Com o app fechado, ele é apagado na próxima abertura.
+- O texto fica só no iPhone e é apagado **depois de 48 horas**, ou antes, se você quiser. Com o app fechado, ele é apagado na próxima abertura. Ao reabrir o app, a conversa anterior fica oculta até você deslizar para cima.
 - A internet serve apenas para baixar o modelo de voz.
 - Não há cadastro, anúncios nem rastreamento.
 

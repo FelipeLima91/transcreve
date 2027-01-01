@@ -15,6 +15,13 @@ final class TranscriptionStore {
 
     private(set) var phase: Phase = .preparing
     private(set) var lines: [TranscriptLine] = []
+    /// Falas anteriores (dentro das 48h) ocultas ao reabrir até a pessoa deslizar.
+    private(set) var hiddenCount = 0
+    /// Falas mostradas agora na tela principal.
+    var visibleLines: [TranscriptLine] {
+        hiddenCount > 0 ? Array(lines.dropFirst(hiddenCount)) : lines
+    }
+    var hasHiddenHistory: Bool { hiddenCount > 0 && !lines.isEmpty }
     /// Rascunho da fala em andamento.
     private(set) var partial = ""
     /// Rascunhos das falas que o Whisper ainda está corrigindo, em ordem.
@@ -81,6 +88,7 @@ final class TranscriptionStore {
     /// Conversa e escolhas da pessoa enquanto o teste automático roda.
     private struct SetAside {
         let lines: [TranscriptLine]
+        let hiddenCount: Int
         let model: SpeechModel?
         let isMuted: Bool
     }
@@ -122,6 +130,7 @@ final class TranscriptionStore {
         #endif
         lines = Self.readSavedLines()
         removeExpired()
+        hiddenCount = lines.count
         if let data = UserDefaults.standard.data(forKey: Self.vocabularyKey),
            let saved = try? JSONDecoder().decode(Vocabulary.self, from: data) {
             vocabulary = saved
@@ -337,17 +346,33 @@ final class TranscriptionStore {
     func clear() {
         clearings += 1
         lines = []
+        hiddenCount = 0
         partial = ""
         drafts = drafts.map { _ in "" }
         if phase == .listening, live.isRunning { live.discardCurrentUtterance() }
         save()
     }
 
+    /// Esconde as falas salvas (48h) ao reabrir o app, sem apagá-las.
+    func hideHistory() {
+        guard setAside == nil else { return }
+        removeExpired()
+        hiddenCount = lines.count
+    }
+
+    /// Mostra novamente as falas anteriores guardadas nas últimas 48 horas.
+    func showHistory() {
+        guard hiddenCount > 0 else { return }
+        hiddenCount = 0
+    }
+
     /// Apaga as falas com mais de 48 horas.
     func removeExpired() {
         let now = Date()
         guard lines.contains(where: { $0.isExpired(at: now) }) else { return }
+        let removedHidden = lines.prefix(hiddenCount).filter { $0.isExpired(at: now) }.count
         lines.removeAll { $0.isExpired(at: now) }
+        hiddenCount = min(max(0, hiddenCount - removedHidden), lines.count)
         save()
     }
 
@@ -393,8 +418,9 @@ final class TranscriptionStore {
         isSuspended = true
         pause()
         await workerTask?.value
-        setAside = SetAside(lines: lines, model: loadedModel, isMuted: isMuted)
+        setAside = SetAside(lines: lines, hiddenCount: hiddenCount, model: loadedModel, isMuted: isMuted)
         lines = []
+        hiddenCount = 0
         partial = ""
         isMuted = false
         microphone.isSimulated = isSimulated
@@ -409,6 +435,7 @@ final class TranscriptionStore {
         partial = ""
         if let setAside {
             lines = setAside.lines
+            hiddenCount = setAside.hiddenCount
             isMuted = setAside.isMuted
             let model = setAside.model
             self.setAside = nil
