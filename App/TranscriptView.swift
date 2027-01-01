@@ -77,7 +77,7 @@ struct TranscriptView: View {
                 }
             }
             .coordinateSpace(.named("divisão"))
-            if !isWriting { bottomBar }
+            if !isWriting, store.isMuted, store.phase == .ready { bottomBar }
         }
         .background {
             Brand.background
@@ -106,8 +106,12 @@ struct TranscriptView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { store.removeExpired() }
-            // Volta a ouvir sozinho quando a pessoa retorna ao app.
-            if phase == .background { store.pause() }
+            // Volta a ouvir sozinho quando a pessoa retorna ao app, e mantém
+            // as falas anteriores ocultas até deslizar para cima.
+            if phase == .background {
+                store.pause()
+                store.hideHistory()
+            }
         }
         .sheet(isPresented: $showsSettings) {
             SettingsView(
@@ -194,16 +198,30 @@ struct TranscriptView: View {
                     .frame(maxWidth: 320)
             }
         case .ready, .listening:
-            if !store.lines.isEmpty || isWaitingForText {
-                transcript
-            } else if isListening {
-                MessageView(
-                    title: "Pode falar",
-                    detail: "Deixe o iPhone perto de quem fala. O texto aparece aqui.",
-                    isLit: true
-                )
-            } else {
-                offMessage
+            Group {
+                if !store.visibleLines.isEmpty || isWaitingForText {
+                    transcript
+                } else if isListening {
+                    MessageView(
+                        title: "Pode falar",
+                        detail: "Deixe o iPhone perto de quem fala. Toque na tela para escrever.",
+                        isLit: true
+                    ) {
+                        if store.hasHiddenHistory { historyHint }
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { openReply() }
+                    .simultaneousGesture(revealHistoryGesture)
+                } else {
+                    offMessage
+                        .contentShape(Rectangle())
+                        .onTapGesture { openReply() }
+                        .simultaneousGesture(revealHistoryGesture)
+                }
+            }
+            .accessibilityAction(named: "Escrever") { openReply() }
+            .accessibilityAction(named: "Mostrar histórico") {
+                if store.hasHiddenHistory { revealHistory() }
             }
         }
     }
@@ -214,14 +232,50 @@ struct TranscriptView: View {
             MessageView(
                 title: "Falta liberar o microfone",
                 detail: "Sem ele o app não consegue mostrar o que as pessoas falam."
-            )
+            ) {
+                if store.hasHiddenHistory { historyHint }
+            }
         } else if store.isMuted {
             MessageView(
                 title: "Microfone desligado",
                 detail: "Toque em Ligar. O topo da tela fica rosa enquanto o iPhone está ouvindo."
-            )
+            ) {
+                if store.hasHiddenHistory { historyHint }
+            }
         } else {
-            MessageView(title: "Ligando o microfone", detail: "Já vai começar a ouvir.")
+            MessageView(title: "Ligando o microfone", detail: "Já vai começar a ouvir.") {
+                if store.hasHiddenHistory { historyHint }
+            }
+        }
+    }
+
+    private var historyHint: some View {
+        Label("Deslize para cima para ver o histórico", systemImage: "chevron.up")
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(Brand.secondaryText)
+            .padding(.top, 8)
+            .accessibilityHint("Mostra as falas das últimas 48 horas")
+    }
+
+    private var revealHistoryGesture: some Gesture {
+        DragGesture(minimumDistance: 24).onEnded { drag in
+            guard store.hasHiddenHistory,
+                  abs(drag.translation.height) > 40,
+                  abs(drag.translation.height) > abs(drag.translation.width)
+            else { return }
+            revealHistory()
+        }
+    }
+
+    private func openReply() {
+        guard !isWriting else { return }
+        followsText = true
+        isWriting = true
+    }
+
+    private func revealHistory() {
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
+            store.showHistory()
         }
     }
 
@@ -229,10 +283,16 @@ struct TranscriptView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: fontSize * 0.7) {
-                    ForEach(store.lines) { line in
+                    if store.hasHiddenHistory {
+                        Label("Puxe para ver o histórico", systemImage: "chevron.up")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(Brand.secondaryText)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    }
+                    ForEach(store.visibleLines) { line in
                         LineView(
                             line: line, fontSize: fontSize,
-                            isLatest: line.id == store.lines.last?.id && store.liveText.isEmpty
+                            isLatest: line.id == store.visibleLines.last?.id && store.liveText.isEmpty
                         )
                     }
                     if !store.liveText.isEmpty {
@@ -254,6 +314,13 @@ struct TranscriptView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
                 .onGeometryChange(for: Bool.self) { content in
+                    // Puxar o topo para baixo revela as falas anteriores (48h).
+                    content.frame(in: .scrollView).minY > 50
+                } action: { pulledDown in
+                    guard pulledDown, store.hasHiddenHistory else { return }
+                    revealHistory()
+                }
+                .onGeometryChange(for: Bool.self) { content in
                     // Longe é ter mais de um terço da tela escondido embaixo.
                     let visible = content.bounds(of: .scrollView)?.height ?? 0
                     return content.frame(in: .scrollView).maxY - visible > max(visible / 3, 120)
@@ -272,6 +339,8 @@ struct TranscriptView: View {
                     Color.black
                 }
             }
+            .contentShape(Rectangle())
+            .onTapGesture { openReply() }
             // Enquanto a pessoa arrasta, o texto novo não puxa a tela.
             .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in touch.date = Date() })
             .onAppear { proxy.scrollTo("fim", anchor: .bottom) }
@@ -286,7 +355,7 @@ struct TranscriptView: View {
                     if followsText { proxy.scrollTo("fim", anchor: .bottom) }
                 }
             }
-            .onChange(of: store.lines) { scrollToEnd(proxy) }
+            .onChange(of: store.visibleLines.last?.id) { scrollToEnd(proxy) }
             .onChange(of: store.liveText) { scrollToEnd(proxy) }
             .overlay(alignment: .bottomTrailing) {
                 if !followsText {
@@ -365,27 +434,15 @@ struct TranscriptView: View {
     // MARK: Rodapé
 
     private var bottomBar: some View {
-        HStack(spacing: 12) {
-            // O microfone liga sozinho. Este botão só aparece se a pessoa pausou.
-            if store.isMuted, store.phase == .ready {
-                Button {
-                    followsText = true
-                    store.unmute()
-                } label: {
-                    Label("Ligar", systemImage: "mic.fill")
-                }
-                .buttonStyle(.brand(.sound))
-                .accessibilityLabel("Ligar microfone")
-            }
-
-            Button {
-                followsText = true
-                isWriting = true
-            } label: {
-                Label("Escrever", systemImage: "keyboard")
-            }
-            .buttonStyle(.brand(.text))
+        // O microfone liga sozinho. Este botão só aparece se a pessoa pausou.
+        Button {
+            followsText = true
+            store.unmute()
+        } label: {
+            Label("Ligar", systemImage: "mic.fill")
         }
+        .buttonStyle(.brand(.sound))
+        .accessibilityLabel("Ligar microfone")
         .padding(.horizontal)
         .padding(.vertical, 10)
     }
